@@ -1,7 +1,21 @@
 import User from '../models/User.js';
 import Transaction from '../models/Transaction.js';
 import { getDBStatus } from '../config/db.js';
+import { supabase, isSupabaseReady } from '../config/supabase.js';
 import { mockTransactions, mockUsers } from './mockStore.js';
+
+const mapSupabaseTransaction = (row) => ({
+  _id: row.id,
+  id: row.id,
+  transactionId: 'TXN-' + (row.id.length > 6 ? row.id.slice(-6).toUpperCase() : row.id.toUpperCase()),
+  user: row.user_id,
+  type: row.type,
+  amount: Number(row.amount),
+  description: row.description,
+  status: row.status,
+  balanceAfter: Number(row.balance_after),
+  createdAt: row.created_at,
+});
 
 /**
  * @desc    Get current user's wallet details & transactions
@@ -10,8 +24,50 @@ import { mockTransactions, mockUsers } from './mockStore.js';
  */
 export const getWalletData = async (req, res) => {
   try {
-    const userId = req.user._id;
+    const userId = req.user._id || req.user.id;
 
+    // 1. Supabase Check
+    if (isSupabaseReady()) {
+      try {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('wallet_balance')
+          .eq('id', userId)
+          .maybeSingle();
+
+        const { data: txns } = await supabase
+          .from('transactions')
+          .select('*')
+          .eq('user_id', userId)
+          .order('created_at', { ascending: false });
+
+        const mappedTxns = (txns || []).map(mapSupabaseTransaction);
+        const balance = profile ? Number(profile.wallet_balance) : 500;
+
+        const totalCredits = mappedTxns
+          .filter((t) => t.type === 'credit')
+          .reduce((sum, t) => sum + t.amount, 0);
+
+        const totalDebits = mappedTxns
+          .filter((t) => t.type === 'debit')
+          .reduce((sum, t) => sum + t.amount, 0);
+
+        return res.json({
+          success: true,
+          data: {
+            balance,
+            totalCredits,
+            totalDebits,
+            transactions: mappedTxns,
+          },
+          source: 'supabase',
+        });
+      } catch (sbErr) {
+        console.warn('⚠️ Supabase wallet query error:', sbErr.message);
+      }
+    }
+
+    // 2. MongoDB Check
     if (getDBStatus()) {
       const user = await User.findById(userId);
       const transactions = await Transaction.find({ user: userId }).sort({ createdAt: -1 });
@@ -32,18 +88,20 @@ export const getWalletData = async (req, res) => {
           totalDebits,
           transactions,
         },
+        source: 'mongodb',
       });
     }
 
+    // 3. Mock Store Fallback
     const mockUser = mockUsers.find((u) => u._id === userId || u.email === req.user.email);
     const userTxns = mockTransactions.filter((t) => t.user === userId || String(t.user) === String(userId));
 
     const totalCredits = userTxns
-      .filter((t) => t.type === 'credit' && t.status === 'Success')
+      .filter((t) => t.type === 'credit' && (t.status === 'Success' || t.status === 'Completed'))
       .reduce((sum, t) => sum + t.amount, 0);
 
     const totalDebits = userTxns
-      .filter((t) => t.type === 'debit' && t.status === 'Success')
+      .filter((t) => t.type === 'debit' && (t.status === 'Success' || t.status === 'Completed'))
       .reduce((sum, t) => sum + t.amount, 0);
 
     res.json({
@@ -54,6 +112,7 @@ export const getWalletData = async (req, res) => {
         totalDebits,
         transactions: userTxns,
       },
+      source: 'fallback_memory',
     });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to retrieve wallet information.' });
@@ -67,7 +126,7 @@ export const getWalletData = async (req, res) => {
  */
 export const addFunds = async (req, res) => {
   try {
-    const userId = req.user._id;
+    const userId = req.user._id || req.user.id;
     const { amount, description } = req.body;
 
     const creditAmount = Number(amount);
@@ -75,6 +134,52 @@ export const addFunds = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Please provide a valid recharge amount.' });
     }
 
+    // 1. Supabase Check
+    if (isSupabaseReady()) {
+      try {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('wallet_balance')
+          .eq('id', userId)
+          .maybeSingle();
+
+        const currentBal = Number(profile?.wallet_balance || 500);
+        const newBal = currentBal + creditAmount;
+
+        await supabase.from('profiles').update({ wallet_balance: newBal }).eq('id', userId);
+
+        const txnId = 'txn_' + Date.now();
+        const { data: newTxn, error: txnErr } = await supabase
+          .from('transactions')
+          .insert([
+            {
+              id: txnId,
+              user_id: userId,
+              type: 'credit',
+              amount: creditAmount,
+              description: description || `Simulated Student Top-up (+₹${creditAmount})`,
+              status: 'Completed',
+              balance_after: newBal,
+            },
+          ])
+          .select()
+          .single();
+
+        if (!txnErr && newTxn) {
+          return res.status(201).json({
+            success: true,
+            message: `Successfully credited ₹${creditAmount} to your JuiceTech wallet (Supabase)!`,
+            balance: newBal,
+            transaction: mapSupabaseTransaction(newTxn),
+            source: 'supabase',
+          });
+        }
+      } catch (sbErr) {
+        console.warn('⚠️ Supabase wallet top-up failed:', sbErr.message);
+      }
+    }
+
+    // 2. MongoDB Check
     if (getDBStatus()) {
       const user = await User.findById(userId);
       if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
@@ -96,9 +201,11 @@ export const addFunds = async (req, res) => {
         message: `Successfully credited ₹${creditAmount} to your JuiceTech wallet!`,
         balance: user.walletBalance,
         transaction: txn,
+        source: 'mongodb',
       });
     }
 
+    // 3. Mock Check
     const mockUser = mockUsers.find((u) => u._id === userId || u.email === req.user.email);
     const newBalance = (mockUser ? mockUser.walletBalance : 500) + creditAmount;
     if (mockUser) mockUser.walletBalance = newBalance;
@@ -121,6 +228,7 @@ export const addFunds = async (req, res) => {
       message: `Successfully credited ₹${creditAmount} to your JuiceTech wallet!`,
       balance: newBalance,
       transaction: newTxn,
+      source: 'fallback_memory',
     });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to process recharge.' });

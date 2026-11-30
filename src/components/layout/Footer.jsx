@@ -93,7 +93,7 @@ export const Footer = () => {
               Developed as a 3rd-year B.Tech CSE capstone subject project at Lovely Professional University.
             </p>
             <div className="pt-2 text-[11px] text-slate-400 border-t border-slate-700/60">
-              Vite • React Hooks • Context API • React Query • Redux • Express
+              Vite • React 18 • Supabase (PostgreSQL) • Express • Redux • React Query
             </div>
           </div>
         </div>

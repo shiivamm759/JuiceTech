@@ -100,6 +100,7 @@ This document provides a line-by-line academic mapping demonstrating how all six
 | **Axios with Interceptors** | `src/services/api.js` | Automatic attachment of JWT `Authorization: Bearer <token>` on all outbound HTTP requests. |
 | **TanStack React Query** | `src/pages/Juices.jsx`, `src/pages/Dashboard.jsx` | Declarative data fetching: `useQuery({ queryKey: ['juices'], queryFn: ... })` with background caching and stale time. |
 | **React Query Mutations** | `src/pages/Planner.jsx`, `src/pages/Subscriptions.jsx` | `useMutation` for creating subscriptions and updating statuses with automated query cache invalidation (`invalidateQueries`). |
+| **Cloud Persistence (Supabase / PostgreSQL)** | `src/services/supabaseClient.js`, `backend/config/supabase.js`, `supabase/schema.sql` | Full PostgreSQL persistence for users, catalog, subscriptions, orders, and wallet ledger with Row Level Security (RLS). |
 | **Loading / Error / Empty States** | Throughout pages | `<LoadingSpinner />` when fetching, `<Alert type="error" />` on failure, and friendly empty views when data is 0. |
 | **Client State vs Server State** | Academic architecture | Client state (UI modals, cart inputs) lives in React `useState`/Context; Server state (products, orders) lives on backend and is synchronized via React Query. |
 

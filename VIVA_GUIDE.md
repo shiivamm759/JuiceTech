@@ -193,4 +193,43 @@ This guide contains **30+ targeted university viva questions and concise, confid
 
 ---
 
+## SECTION 8: SUPABASE & POSTGRESQL DATABASE PERSISTENCE
+
+### Q28. What is Supabase and why did we integrate it into JuiceTech?
+> **Answer:**  
+> Supabase is an open-source Backend-as-a-Service (BaaS) built on enterprise-grade **PostgreSQL**. We integrated Supabase to provide persistent cloud storage for all JuiceTech details:
+> 1. User accounts & delivery profiles (`profiles` table).
+> 2. Complete cold-pressed juice catalogue (`juices` table).
+> 3. Active & paused customer subscriptions (`subscriptions` table).
+> 4. Daily recurring delivery orders (`orders` table).
+> 5. Digital wallet recharge & deduction ledger (`transactions` table).
+
+### Q29. How does PostgreSQL relational design work in JuiceTech?
+> **Answer:**  
+> We created 5 relational PostgreSQL tables with primary keys, foreign key constraints, and JSONB columns:
+> - `subscriptions` has `user_id` referencing `profiles(id) ON DELETE CASCADE`.
+> - `orders` has `user_id` referencing `profiles(id)` and `subscription_id` referencing `subscriptions(id)`.
+> - `transactions` has `user_id` referencing `profiles(id)` to audit all credits and debits.
+> - We store flexible sub-entities (such as juice nutritional macros and bottle sizes) using PostgreSQL's native high-performance `JSONB` data type.
+
+### Q30. What is Row Level Security (RLS) in Supabase?
+> **Answer:**  
+> Row Level Security (RLS) is a PostgreSQL security feature enabled via `ALTER TABLE <table> ENABLE ROW LEVEL SECURITY;`. It allows us to define fine-grained SQL policies controlling which users can SELECT, INSERT, UPDATE, or DELETE rows based on authentication context. For our academic viva, permissive open policies are configured so reviewers can inspect live data from any browser session.
+
+### Q31. What happens if the internet is down during a university viva?
+> **Answer:**  
+> JuiceTech is built with **Zero-Breakage Graceful Fallback**:
+> 1. The backend automatically probes `isSupabaseReady()`.
+> 2. If Supabase cloud credentials are absent or internet is interrupted, the Express controllers and frontend automatically switch to an in-memory/mock store pre-populated with identical cold-pressed blends and demo accounts.
+> 3. The platform never crashes, exhibits blank screens, or hangs on network timeouts.
+
+### Q32. What is the difference between direct client-side Supabase and Express backend integration?
+> **Answer:**  
+> In JuiceTech, we support both paradigms:
+> 1. **Client-side SDK (`@supabase/supabase-js`):** In `src/services/supabaseClient.js`, enabling direct queries and real-time database listeners from React components.
+> 2. **Express Backend Mediation:** In `backend/config/supabase.js`, where our Node/Express REST API securely validates payloads, signs JWT tokens, executes business logic (e.g. debiting wallet upon order creation), and commits transactions to Supabase PostgreSQL.
+
+---
+
 *Keep this guide open during your project viva for rapid, well-structured answers.*
+

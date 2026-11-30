@@ -87,21 +87,45 @@ npm install
 cd backend && npm install && cd ..
 ```
 
-### 2. Start the Application
+### 2. Configure Supabase Cloud Backend (Optional, Recommended for Persistence)
+JuiceTech includes a dedicated **1-Click SQL Setup** for Supabase (PostgreSQL):
+1. Create a free project on [supabase.com](https://supabase.com).
+2. In your Supabase Dashboard, open the **SQL Editor** from the left navigation.
+3. Open [`supabase/schema.sql`](supabase/schema.sql), copy the entire SQL script, paste it into the SQL Editor, and click **Run**.
+   - This creates all 5 tables (`profiles`, `juices`, `subscriptions`, `orders`, `transactions`), enables RLS, and seeds initial data!
+4. Go to **Project Settings -> API** and copy your **Project URL** and **anon public key**.
+5. Paste them into `.env` (or `backend/.env`):
+   ```env
+   SUPABASE_URL=https://your-project-ref.supabase.co
+   SUPABASE_ANON_KEY=your-anon-public-key
+   VITE_SUPABASE_URL=https://your-project-ref.supabase.co
+   VITE_SUPABASE_ANON_KEY=your-anon-public-key
+   ```
+*(Note: If Supabase credentials are not provided or if running in an offline environment, JuiceTech automatically activates an in-memory fallback store with full mock data so the app always functions smoothly!)*
+
+### 3. Start the Application
 You can run the backend and frontend simultaneously:
+
+**Single Command (Recommended):**
+```bash
+npm start
+# or
+npm run dev:all
+```
+
+**Or in separate terminals:**
 
 **Terminal 1: Start Express Backend**
 ```bash
 npm run server
 ```
-*Backend runs on `http://localhost:5001` (health check at `http://localhost:5001/api/health`).*  
-*(Note: If MongoDB Atlas is not yet configured, the server automatically enables an in-memory fallback store with full seed data for seamless offline demonstration!)*
+*Backend runs on `http://localhost:5001` (health check: `http://localhost:5001/api/health`).*  
 
 **Terminal 2: Start Vite Frontend**
 ```bash
 npm run dev
 ```
-*Frontend runs on `http://localhost:5173` with hot module replacement.*
+*Frontend runs on `http://localhost:5173` with instant Hot Module Replacement (HMR).*
 
 ---
 

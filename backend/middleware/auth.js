@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
+import { supabase, isSupabaseReady } from '../config/supabase.js';
 import { mockUsers } from '../controllers/mockStore.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'juicetech_super_secret_jwt_key_2026_int252';
@@ -21,7 +22,39 @@ export const protect = async (req, res, next) => {
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
 
-    // Try finding in MongoDB
+    // 1. Try finding in Supabase PostgreSQL
+    if (isSupabaseReady()) {
+      try {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', decoded.id)
+          .maybeSingle();
+
+        if (profile) {
+          req.user = {
+            _id: profile.id,
+            id: profile.id,
+            name: profile.name,
+            email: profile.email,
+            role: profile.role,
+            phone: profile.phone,
+            address: {
+              street: profile.street,
+              city: profile.city,
+              state: profile.state,
+              pincode: profile.pincode,
+            },
+            walletBalance: Number(profile.wallet_balance),
+          };
+          return next();
+        }
+      } catch (err) {
+        // Fall through to next providers
+      }
+    }
+
+    // 2. Try finding in MongoDB
     try {
       const user = await User.findById(decoded.id).select('-password');
       if (user) {
@@ -32,7 +65,7 @@ export const protect = async (req, res, next) => {
       // Fallback mode check below
     }
 
-    // Fallback: check in-memory store
+    // 3. Fallback: check in-memory store
     const mockUser = mockUsers.find((u) => u._id === decoded.id || u.email === decoded.email);
     if (mockUser) {
       req.user = mockUser;
@@ -40,7 +73,14 @@ export const protect = async (req, res, next) => {
     }
 
     // Default authenticated payload fallback
-    req.user = { _id: decoded.id, email: decoded.email, role: decoded.role || 'customer', name: decoded.name || 'User' };
+    req.user = {
+      _id: decoded.id,
+      id: decoded.id,
+      email: decoded.email,
+      role: decoded.role || 'customer',
+      name: decoded.name || 'User',
+      walletBalance: 500,
+    };
     next();
   } catch (error) {
     return res.status(401).json({ success: false, message: 'Token is invalid or expired. Please log in again.' });
