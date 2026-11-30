@@ -39,7 +39,7 @@ export const JuiceDetails = () => {
   const fallbackMatch = fallbackJuices.find((j) => j._id === id);
 
   // Fetch juice details by ID with fallback
-  const { data: juice = fallbackMatch, isLoading } = useQuery({
+  const { data: juice = fallbackMatch, isLoading, isError = false } = useQuery({
     queryKey: ['juice', id],
     queryFn: async () => {
       try {
@@ -104,6 +104,10 @@ export const JuiceDetails = () => {
             <img
               src={juice.image}
               alt={juice.name}
+              onError={(e) => {
+                e.target.onerror = null;
+                e.target.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600' viewBox='0 0 600 600' fill='%23ecfdf5'%3E%3Crect width='600' height='600' fill='%23ecfdf5'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='32' font-weight='bold' fill='%23059669'%3E🍹 Fresh Cold-Pressed Blend%3C/text%3E%3C/svg%3E";
+              }}
               className="w-full h-full object-cover"
             />
             <div className="absolute top-4 left-4">

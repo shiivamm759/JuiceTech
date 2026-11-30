@@ -49,7 +49,7 @@ export const Juices = () => {
   };
 
   // Fetch juices from backend API using React Query with fallback
-  const { data: juices = fallbackJuices, isLoading } = useQuery({
+  const { data: juices = fallbackJuices, isLoading, isError = false, error = null } = useQuery({
     queryKey: ['juices'],
     queryFn: async () => {
       try {
@@ -103,9 +103,9 @@ export const Juices = () => {
       />
 
       {/* Loading & Error States (Unit V) */}
-      {isLoading ? (
+      {isLoading && !processedJuices.length ? (
         <LoadingSpinner message="Loading freshly pressed menu..." />
-      ) : isError ? (
+      ) : isError && !processedJuices.length ? (
         <Alert
           type="error"
           title="Could not connect to catalogue server"

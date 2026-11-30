@@ -125,12 +125,8 @@ export const Home = () => {
           </Link>
         </div>
 
-        {isLoading ? (
+        {isLoading && !featuredJuices.length ? (
           <LoadingSpinner message="Fetching freshly pressed juices..." />
-        ) : isError ? (
-          <div className="text-center py-12 text-slate-500">
-            Unable to load featured juices. Please check if the backend server is running.
-          </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {featuredJuices.map((juice) => (
