@@ -1,4 +1,4 @@
-import app from '../backend/server.js';
+import app from '../backend/app.js';
 
 /**
  * Vercel Serverless Function entrypoint
