@@ -16,6 +16,7 @@ import {
   Award,
 } from 'lucide-react';
 import api from '../services/api';
+import { supabase } from '../services/supabaseClient';
 import { useAuth } from '../context/AuthContext';
 import Sidebar from '../components/layout/Sidebar';
 import Card from '../common/Card';
@@ -30,30 +31,133 @@ import LoadingSpinner from '../common/LoadingSpinner';
 export const Dashboard = () => {
   const { user } = useAuth();
 
-  // 1. Fetch user subscriptions
+  // 1. Fetch user subscriptions with Supabase fallback
   const { data: subscriptions = [], isLoading: subsLoading } = useQuery({
     queryKey: ['subscriptions', 'my'],
     queryFn: async () => {
-      const res = await api.get('/subscriptions/my');
-      return res.data.data;
+      // 1. Try Express API
+      try {
+        const res = await api.get('/subscriptions/my');
+        if (res.data && res.data.success && Array.isArray(res.data.data)) {
+          return res.data.data;
+        }
+      } catch (err) {
+        console.warn('Dashboard API subscriptions notice, using Supabase fallback:', err.message);
+      }
+
+      // 2. Direct Supabase Fallback
+      if (supabase && (user?.id || user?._id)) {
+        try {
+          const { data, error } = await supabase
+            .from('subscriptions')
+            .select('*')
+            .eq('user_id', user.id || user._id)
+            .order('created_at', { ascending: false });
+
+          if (!error && data) {
+            return data.map((row) => ({
+              _id: row.id,
+              id: row.id,
+              user: row.user_id,
+              planName: row.plan_name,
+              items: row.items || [],
+              frequency: row.frequency,
+              deliverySlot: row.delivery_slot,
+              startDate: row.start_date,
+              nextDeliveryDate: row.next_delivery_date,
+              monthlyTotal: Number(row.monthly_total),
+              discountApplied: Number(row.discount_applied || 10),
+              status: row.status,
+              createdAt: row.created_at,
+            }));
+          }
+        } catch {}
+      }
+
+      return [];
     },
   });
 
-  // 2. Fetch user orders
+  // 2. Fetch user orders with Supabase fallback
   const { data: orders = [], isLoading: ordersLoading } = useQuery({
     queryKey: ['orders', 'my'],
     queryFn: async () => {
-      const res = await api.get('/orders/my');
-      return res.data.data;
+      // 1. Try Express API
+      try {
+        const res = await api.get('/orders/my');
+        if (res.data && res.data.success && Array.isArray(res.data.data)) {
+          return res.data.data;
+        }
+      } catch (err) {
+        console.warn('Dashboard API orders notice, using Supabase fallback:', err.message);
+      }
+
+      // 2. Direct Supabase Fallback
+      if (supabase && (user?.id || user?._id)) {
+        try {
+          const { data, error } = await supabase
+            .from('orders')
+            .select('*')
+            .eq('user_id', user.id || user._id)
+            .order('created_at', { ascending: false });
+
+          if (!error && data) {
+            return data.map((row) => ({
+              _id: row.id,
+              id: row.id,
+              orderId: 'JT-' + (row.id.length > 6 ? row.id.slice(-6).toUpperCase() : row.id.toUpperCase()),
+              user: row.user_id,
+              subscription: row.subscription_id,
+              items: row.items || [],
+              deliveryDate: row.delivery_date,
+              deliverySlot: row.delivery_slot,
+              status: row.status,
+              totalAmount: Number(row.total_amount),
+              isPaid: Boolean(row.is_paid),
+              deliveryAddress: row.delivery_address || {},
+              createdAt: row.created_at,
+            }));
+          }
+        } catch {}
+      }
+
+      return [];
     },
   });
 
-  // 3. Fetch user wallet info
+  // 3. Fetch user wallet info with Supabase fallback
   const { data: walletData, isLoading: walletLoading } = useQuery({
     queryKey: ['wallet'],
     queryFn: async () => {
-      const res = await api.get('/wallet');
-      return res.data.data;
+      // 1. Try Express API
+      try {
+        const res = await api.get('/wallet');
+        if (res.data && res.data.success && res.data.data) {
+          return res.data.data;
+        }
+      } catch (err) {
+        console.warn('Dashboard API wallet notice, using Supabase fallback:', err.message);
+      }
+
+      // 2. Direct Supabase Fallback
+      if (supabase && (user?.id || user?._id)) {
+        try {
+          const userId = user.id || user._id;
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('wallet_balance')
+            .eq('id', userId)
+            .maybeSingle();
+
+          return {
+            balance: profile ? Number(profile.wallet_balance) : (user.walletBalance ?? 500),
+          };
+        } catch {}
+      }
+
+      return {
+        balance: user?.walletBalance ?? 500,
+      };
     },
   });
 

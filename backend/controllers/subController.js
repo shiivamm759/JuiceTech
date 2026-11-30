@@ -43,6 +43,26 @@ export const createSubscription = async (req, res) => {
     // 1. Supabase PostgreSQL Integration
     if (isSupabaseReady()) {
       try {
+        // Ensure profile exists in profiles table to prevent foreign key errors
+        const { data: profileCheck } = await supabase
+          .from('profiles')
+          .select('id, wallet_balance')
+          .eq('id', userId)
+          .maybeSingle();
+
+        if (!profileCheck) {
+          await supabase.from('profiles').upsert([
+            {
+              id: userId,
+              name: req.user.name || 'Student Customer',
+              email: req.user.email || `${userId}@juicetech.com`,
+              role: req.user.role || 'customer',
+              phone: req.user.phone || '',
+              wallet_balance: 500,
+            },
+          ]);
+        }
+
         const { data: createdSub, error: subErr } = await supabase
           .from('subscriptions')
           .insert([
@@ -62,6 +82,10 @@ export const createSubscription = async (req, res) => {
           ])
           .select()
           .single();
+
+        if (subErr) {
+          console.warn('⚠️ Supabase create subscription insert error:', subErr.message);
+        }
 
         if (!subErr && createdSub) {
           // Generate scheduled first delivery order in Supabase

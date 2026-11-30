@@ -133,7 +133,7 @@ export const AuthProvider = ({ children }) => {
           }
 
           if (isMatch) {
-            const demoToken = 'sb_auth_token_' + Date.now();
+            const demoToken = 'sb_token_' + profile.id + '_' + Date.now();
             const userData = {
               _id: profile.id,
               id: profile.id,
@@ -217,7 +217,7 @@ export const AuthProvider = ({ children }) => {
           .single();
 
         if (!error && newProfile) {
-          const demoToken = 'sb_auth_token_' + Date.now();
+          const demoToken = 'sb_token_' + newProfile.id + '_' + Date.now();
           const userData = {
             _id: newProfile.id,
             id: newProfile.id,

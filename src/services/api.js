@@ -11,13 +11,30 @@ const api = axios.create({
   },
 });
 
-// Request Interceptor: Attach JWT Bearer token if available
+// Request Interceptor: Attach JWT Bearer token and user context headers if available
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('juicetech_token');
+    const userStr = localStorage.getItem('juicetech_user');
+
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+
+    if (userStr) {
+      try {
+        const u = JSON.parse(userStr);
+        if (u.id || u._id) {
+          config.headers['x-user-id'] = u.id || u._id;
+        }
+        if (u.email) {
+          config.headers['x-user-email'] = u.email;
+        }
+      } catch {
+        // Ignore parse error
+      }
+    }
+
     return config;
   },
   (error) => Promise.reject(error)

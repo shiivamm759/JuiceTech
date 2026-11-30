@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Clock, Truck, CheckCircle2, AlertCircle, ShoppingBag, MapPin } from 'lucide-react';
 import api from '../services/api';
+import { supabase } from '../services/supabaseClient';
+import { useAuth } from '../context/AuthContext';
 import Sidebar from '../components/layout/Sidebar';
 import Badge from '../common/Badge';
 import LoadingSpinner from '../common/LoadingSpinner';
@@ -12,13 +14,54 @@ import Alert from '../common/Alert';
  * Displays customer order shipments, timestamps, and delivery address verification.
  */
 export const Orders = () => {
+  const { user } = useAuth();
   const [filterStatus, setFilterStatus] = useState('All');
 
   const { data: orders = [], isLoading, isError } = useQuery({
     queryKey: ['orders', 'my'],
     queryFn: async () => {
-      const res = await api.get('/orders/my');
-      return res.data.data;
+      // 1. Try Express API
+      try {
+        const res = await api.get('/orders/my');
+        if (res.data && res.data.success && Array.isArray(res.data.data)) {
+          return res.data.data;
+        }
+      } catch (err) {
+        console.warn('API get orders notice, using direct Supabase fallback:', err.message);
+      }
+
+      // 2. Direct Supabase Fallback
+      if (supabase && (user?.id || user?._id)) {
+        try {
+          const { data, error } = await supabase
+            .from('orders')
+            .select('*')
+            .eq('user_id', user.id || user._id)
+            .order('created_at', { ascending: false });
+
+          if (!error && data) {
+            return data.map((row) => ({
+              _id: row.id,
+              id: row.id,
+              orderId: 'JT-' + (row.id.length > 6 ? row.id.slice(-6).toUpperCase() : row.id.toUpperCase()),
+              user: row.user_id,
+              subscription: row.subscription_id,
+              items: row.items || [],
+              deliveryDate: row.delivery_date,
+              deliverySlot: row.delivery_slot,
+              status: row.status,
+              totalAmount: Number(row.total_amount),
+              isPaid: Boolean(row.is_paid),
+              deliveryAddress: row.delivery_address || {},
+              createdAt: row.created_at,
+            }));
+          }
+        } catch (sbErr) {
+          console.warn('Direct Supabase get orders error:', sbErr.message);
+        }
+      }
+
+      return [];
     },
   });
 
