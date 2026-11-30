@@ -125,6 +125,16 @@ CREATE POLICY "Allow full access to subscriptions" ON subscriptions FOR ALL USIN
 CREATE POLICY "Allow full access to orders" ON orders FOR ALL USING (true);
 CREATE POLICY "Allow full access to transactions" ON transactions FOR ALL USING (true);
 
+-- Grant schema and table privileges to Supabase API roles (anon, authenticated, service_role)
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON ALL ROUTINES IN SCHEMA public TO anon, authenticated, service_role;
+
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON ROUTINES TO anon, authenticated, service_role;
+
 -- ==============================================================================
 -- SEED DATA (Cold-Pressed Juices, Users, Plans & Ledger)
 -- ==============================================================================
