@@ -83,13 +83,18 @@ app.use((err, req, res, next) => {
 
 const PORT = process.env.PORT || 5001;
 
-app.listen(PORT, async () => {
-  console.log(`🚀 [JuiceTech Server] Running on http://localhost:${PORT}`);
-  console.log(`📡 [API Health Check]: http://localhost:${PORT}/api/health`);
-  if (isSupabaseReady()) {
-    const check = await testSupabaseConnection();
-    console.log(`💾 [Database Engine] Supabase Status: ${check.message}`);
-  } else {
-    console.log(`💾 [Database Engine] Using In-Memory Fallback Store (Set SUPABASE_URL in .env to connect Supabase)`);
-  }
-});
+// Start standalone HTTP listener when not in Vercel serverless environment
+if (process.env.VERCEL !== '1' && !process.env.VERCEL) {
+  app.listen(PORT, async () => {
+    console.log(`🚀 [JuiceTech Server] Running on http://localhost:${PORT}`);
+    console.log(`📡 [API Health Check]: http://localhost:${PORT}/api/health`);
+    if (isSupabaseReady()) {
+      const check = await testSupabaseConnection();
+      console.log(`💾 [Database Engine] Supabase Status: ${check.message}`);
+    } else {
+      console.log(`💾 [Database Engine] Using In-Memory Fallback Store (Set SUPABASE_URL in .env to connect Supabase)`);
+    }
+  });
+}
+
+export default app;

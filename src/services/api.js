@@ -5,7 +5,7 @@ import axios from 'axios';
  * Configured with request & response interceptors for JWT authentication.
  */
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://127.0.0.1:5001/api',
+  baseURL: import.meta.env.VITE_API_URL || '/api',
   headers: {
     'Content-Type': 'application/json',
   },
