@@ -18,19 +18,26 @@ import api from '../services/api';
 import JuiceCard from '../components/products/JuiceCard';
 import Button from '../common/Button';
 import LoadingSpinner from '../common/LoadingSpinner';
+import { fallbackJuices } from '../data/fallbackJuices';
 
 /**
  * UNIT II & V: HOMEPAGE COMPONENT
  * Incorporates TanStack React Query for data fetching, responsive Tailwind layout, and reusable cards.
  */
 export const Home = () => {
-  // Fetch juices from backend using React Query
-  const { data, isLoading, isError } = useQuery({
+  // Fetch juices from backend using React Query with offline fallback
+  const { data = fallbackJuices, isLoading } = useQuery({
     queryKey: ['juices', 'featured'],
     queryFn: async () => {
-      const res = await api.get('/juices');
-      return res.data.data;
+      try {
+        const res = await api.get('/juices');
+        return res.data.data;
+      } catch (err) {
+        console.warn('Backend server offline or unreachable; using offline catalogue for viva demonstration.');
+        return fallbackJuices;
+      }
     },
+    initialData: fallbackJuices,
   });
 
   const featuredJuices = data?.filter((j) => j.isFeatured) || data?.slice(0, 4) || [];

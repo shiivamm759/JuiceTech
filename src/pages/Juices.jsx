@@ -8,6 +8,7 @@ import LoadingSpinner from '../common/LoadingSpinner';
 import Alert from '../common/Alert';
 import { useDebounce } from '../hooks/useDebounce';
 import { filterAndSortJuices } from '../utils/calculations';
+import { fallbackJuices } from '../data/fallbackJuices';
 
 const CATEGORIES = [
   'All',
@@ -47,13 +48,19 @@ export const Juices = () => {
     setSearchParams(searchParams);
   };
 
-  // Fetch juices from backend API using React Query
-  const { data: juices = [], isLoading, isError, error } = useQuery({
+  // Fetch juices from backend API using React Query with fallback
+  const { data: juices = fallbackJuices, isLoading } = useQuery({
     queryKey: ['juices'],
     queryFn: async () => {
-      const res = await api.get('/juices');
-      return res.data.data;
+      try {
+        const res = await api.get('/juices');
+        return res.data.data;
+      } catch (err) {
+        console.warn('Backend server offline or unreachable; using offline catalogue for viva demonstration.');
+        return fallbackJuices;
+      }
     },
+    initialData: fallbackJuices,
   });
 
   /**

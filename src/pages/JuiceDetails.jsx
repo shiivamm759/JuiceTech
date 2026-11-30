@@ -20,6 +20,7 @@ import LoadingSpinner from '../common/LoadingSpinner';
 import Alert from '../common/Alert';
 import { calculateBottlePrice } from '../utils/calculations';
 import { usePlanner } from '../context/PlannerContext';
+import { fallbackJuices } from '../data/fallbackJuices';
 
 /**
  * UNIT II, III & VI: DYNAMIC PRODUCT DETAILS
@@ -35,13 +36,20 @@ export const JuiceDetails = () => {
   const [quantity, setQuantity] = useState(1);
   const [addedToast, setAddedToast] = useState(false);
 
-  // Fetch juice details by ID
-  const { data: juice, isLoading, isError } = useQuery({
+  const fallbackMatch = fallbackJuices.find((j) => j._id === id);
+
+  // Fetch juice details by ID with fallback
+  const { data: juice = fallbackMatch, isLoading } = useQuery({
     queryKey: ['juice', id],
     queryFn: async () => {
-      const res = await api.get(`/juices/${id}`);
-      return res.data.data;
+      try {
+        const res = await api.get(`/juices/${id}`);
+        return res.data.data;
+      } catch (err) {
+        return fallbackMatch;
+      }
     },
+    initialData: fallbackMatch,
   });
 
   if (isLoading) {
