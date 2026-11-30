@@ -1,0 +1,566 @@
+import React, { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  CalendarCheck,
+  Plus,
+  Minus,
+  Trash2,
+  Sparkles,
+  ShoppingBag,
+  CheckCircle,
+  Truck,
+  Clock,
+  ArrowRight,
+  ShieldCheck,
+  HelpCircle,
+} from 'lucide-react';
+import api from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import { usePlanner } from '../context/PlannerContext';
+import Button from '../common/Button';
+import Alert from '../common/Alert';
+import { plannerCheckoutSchema } from '../utils/validators';
+
+/**
+ * UNIT III, IV & V: JUICE PLANNER MODULE
+ * Multi-item state management, derived pricing via useMemo (inside usePlanner),
+ * controlled form inputs, Zod validation, and React Query mutations.
+ */
+export const Planner = () => {
+  const {
+    items,
+    frequency,
+    deliverySlot,
+    startDate,
+    planName,
+    planSummary,
+    totalBottlesPerDay,
+    updateQuantity,
+    updateBottleSize,
+    removeJuice,
+    clearPlanner,
+    setFrequency,
+    setDeliverySlot,
+    setStartDate,
+    setPlanName,
+    addJuiceToPlanner,
+  } = usePlanner();
+
+  const { isAuthenticated, user } = useAuth();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  // Controlled form state for delivery details
+  const [deliveryAddress, setDeliveryAddress] = useState(
+    user?.address ? `${user.address.street || ''}, ${user.address.city || ''}` : 'LPU Hostel Block 3'
+  );
+  const [contactPhone, setContactPhone] = useState(user?.phone || '+91 98123 45678');
+  const [paymentMethod, setPaymentMethod] = useState('wallet');
+  const [formError, setFormError] = useState('');
+  const [quickAddCategory, setQuickAddCategory] = useState('All');
+
+  // Fetch available juices for the quick-add selector tray
+  const { data: allJuices = [] } = useQuery({
+    queryKey: ['juices'],
+    queryFn: async () => {
+      const res = await api.get('/juices');
+      return res.data.data;
+    },
+  });
+
+  // Mutation to submit subscription to backend
+  const subscriptionMutation = useMutation({
+    mutationFn: async (payload) => {
+      const res = await api.post('/subscriptions', payload);
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['subscriptions'] });
+      queryClient.invalidateQueries({ queryKey: ['orders'] });
+      queryClient.invalidateQueries({ queryKey: ['wallet'] });
+      clearPlanner();
+      navigate('/subscriptions', {
+        state: { message: '🎉 Your subscription has been scheduled successfully!' },
+      });
+    },
+    onError: (err) => {
+      setFormError(err.response?.data?.message || 'Failed to create subscription.');
+    },
+  });
+
+  const handleCheckout = (e) => {
+    e.preventDefault();
+    setFormError('');
+
+    if (items.length === 0) {
+      setFormError('Please add at least one cold-pressed juice to your planner.');
+      return;
+    }
+
+    if (!isAuthenticated) {
+      navigate('/login', { state: { from: { pathname: '/planner' } } });
+      return;
+    }
+
+    // Validate using Zod schema
+    const validation = plannerCheckoutSchema.safeParse({
+      deliverySlot,
+      startDate,
+      deliveryAddress,
+      contactPhone,
+      paymentMethod,
+    });
+
+    if (!validation.success) {
+      setFormError(validation.error.issues[0]?.message || 'Please fill in all delivery details.');
+      return;
+    }
+
+    // Prepare API payload
+    const payload = {
+      planName,
+      items: items.map((i) => ({
+        juice: i.juiceId,
+        juiceName: i.juiceName,
+        bottleSize: i.bottleSize,
+        quantity: i.quantity,
+        unitPrice: i.unitPrice,
+      })),
+      frequency,
+      deliverySlot,
+      startDate,
+      monthlyTotal: planSummary.finalMonthlyTotal,
+      deliveryAddress,
+      contactPhone,
+    };
+
+    subscriptionMutation.mutate(payload);
+  };
+
+  const filteredQuickJuices = allJuices.filter(
+    (j) => quickAddCategory === 'All' || j.category === quickAddCategory
+  );
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
+      {/* Page Header */}
+      <div className="space-y-2">
+        <span className="text-xs font-bold uppercase tracking-wider text-citrus-600">
+          Custom Wellness Engine
+        </span>
+        <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+          Fruit Juice Subscription Planner
+        </h1>
+        <p className="text-sm text-slate-500 max-w-2xl leading-relaxed">
+          Design your personalized recurring fruit juice box. Choose fresh blends, select daily quantities, choose your preferred bottle sizes, and enjoy dawn doorstep deliveries.
+        </p>
+      </div>
+
+      {formError && <Alert type="error" message={formError} />}
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-10 items-start">
+        {/* Left 2 Columns: Items Selection & Schedule Configuration */}
+        <div className="lg:col-span-2 space-y-8">
+          {/* STEP 1: CURRENT SELECTED JUICES */}
+          <div className="bg-white rounded-3xl border border-slate-100 p-6 sm:p-8 shadow-sm space-y-6">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                  <span className="w-6 h-6 rounded-full bg-brand-100 text-brand-700 text-xs flex items-center justify-center font-bold">
+                    1
+                  </span>
+                  Selected Juices in Your Box
+                </h2>
+                <span className="text-xs text-slate-400">
+                  {items.length === 0
+                    ? 'No juices selected yet'
+                    : `${totalBottlesPerDay} bottle${totalBottlesPerDay > 1 ? 's' : ''} per delivery cycle`}
+                </span>
+              </div>
+
+              {items.length > 0 && (
+                <button
+                  type="button"
+                  onClick={clearPlanner}
+                  className="text-xs text-rose-500 hover:text-rose-700 font-medium flex items-center gap-1"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> Clear All
+                </button>
+              )}
+            </div>
+
+            {items.length === 0 ? (
+              <div className="text-center py-12 px-4 border-2 border-dashed border-slate-200 rounded-2xl space-y-3">
+                <ShoppingBag className="w-10 h-10 text-slate-300 mx-auto" />
+                <h4 className="text-sm font-bold text-slate-700">Your Planner is Empty</h4>
+                <p className="text-xs text-slate-400 max-w-xs mx-auto">
+                  Pick your favorite blends below or browse the catalogue to add juices to your daily box.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {items.map((item) => (
+                  <div
+                    key={`${item.juiceId}-${item.bottleSize}`}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl bg-slate-50/70 border border-slate-100 hover:bg-slate-50 transition-colors"
+                  >
+                    {/* Thumbnail & Title */}
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={item.image}
+                        alt={item.juiceName}
+                        className="w-16 h-16 rounded-xl object-cover border border-slate-200 shadow-xs flex-shrink-0"
+                      />
+                      <div>
+                        <h4 className="font-bold text-slate-800 text-sm">{item.juiceName}</h4>
+                        <span className="text-[11px] text-slate-400 block">{item.category}</span>
+                        <span className="text-xs font-semibold text-brand-700">
+                          ₹{item.unitPrice} <span className="text-[10px] text-slate-400">/ bottle</span>
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Size & Quantity Controls */}
+                    <div className="flex items-center justify-between sm:justify-end gap-4">
+                      {/* Bottle Size Selector */}
+                      <select
+                        value={item.bottleSize}
+                        onChange={(e) => updateBottleSize(item.juiceId, item.bottleSize, e.target.value)}
+                        className="text-xs font-semibold bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                      >
+                        <option value="250ml">250ml Mini</option>
+                        <option value="500ml">500ml Standard</option>
+                        <option value="1000ml">1000ml Jumbo</option>
+                      </select>
+
+                      {/* Quantity Counter (+ / -) */}
+                      <div className="flex items-center gap-2 bg-white px-2 py-1 rounded-xl border border-slate-200">
+                        <button
+                          type="button"
+                          onClick={() => updateQuantity(item.juiceId, item.bottleSize, item.quantity - 1)}
+                          className="w-6 h-6 rounded-lg bg-slate-50 hover:bg-slate-100 flex items-center justify-center text-slate-600"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span className="text-xs font-bold w-5 text-center">{item.quantity}</span>
+                        <button
+                          type="button"
+                          onClick={() => updateQuantity(item.juiceId, item.bottleSize, item.quantity + 1)}
+                          className="w-6 h-6 rounded-lg bg-slate-50 hover:bg-slate-100 flex items-center justify-center text-slate-600"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
+
+                      {/* Line Item Total */}
+                      <div className="text-right min-w-[70px]">
+                        <span className="text-sm font-extrabold text-slate-900 block">
+                          ₹{item.unitPrice * item.quantity}
+                        </span>
+                        <span className="text-[10px] text-slate-400">per delivery</span>
+                      </div>
+
+                      {/* Remove Button */}
+                      <button
+                        type="button"
+                        onClick={() => removeJuice(item.juiceId, item.bottleSize)}
+                        className="text-slate-400 hover:text-rose-500 p-1"
+                        title="Remove juice"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* QUICK ADD MORE JUICES TRAY */}
+            <div className="pt-4 border-t border-slate-100 space-y-3">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block">
+                Quick-Add Other Blends to Your Plan
+              </span>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {allJuices.slice(0, 4).map((j) => (
+                  <button
+                    key={j._id}
+                    type="button"
+                    onClick={() => addJuiceToPlanner(j, '500ml', 1)}
+                    className="p-3 bg-slate-50 hover:bg-brand-50/60 rounded-2xl border border-slate-100 text-left transition-colors flex items-center justify-between group"
+                  >
+                    <div className="truncate pr-1">
+                      <p className="text-xs font-bold text-slate-800 truncate group-hover:text-brand-700">
+                        {j.name}
+                      </p>
+                      <p className="text-[10px] text-slate-400 font-medium">₹{j.basePrice} (500ml)</p>
+                    </div>
+                    <span className="w-6 h-6 rounded-full bg-white group-hover:bg-brand-600 group-hover:text-white text-slate-600 flex items-center justify-center text-xs flex-shrink-0 shadow-xs transition-colors">
+                      +
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* STEP 2: DELIVERY FREQUENCY & TIME SLOT */}
+          <div className="bg-white rounded-3xl border border-slate-100 p-6 sm:p-8 shadow-sm space-y-6">
+            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-4">
+              <span className="w-6 h-6 rounded-full bg-brand-100 text-brand-700 text-xs flex items-center justify-center font-bold">
+                2
+              </span>
+              Delivery Schedule & Frequency
+            </h2>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {[
+                {
+                  id: 'Daily',
+                  title: 'Daily Routine (7 Days/Week)',
+                  desc: 'Delivered fresh every morning. 30 deliveries/mo.',
+                  badge: '10% OFF',
+                },
+                {
+                  id: 'Mon-Fri Workdays',
+                  title: 'Mon - Fri Workdays',
+                  desc: 'Perfect for campus & office schedules. ~22 deliveries/mo.',
+                  badge: '7% OFF',
+                },
+                {
+                  id: 'Alternate Days',
+                  title: 'Alternate Days',
+                  desc: 'Delivered every other day. ~15 deliveries/mo.',
+                  badge: '5% OFF',
+                },
+                {
+                  id: 'Weekly',
+                  title: 'Weekly Weekend Detox',
+                  desc: 'Delivered every Saturday morning. 4 deliveries/mo.',
+                  badge: '5% OFF',
+                },
+              ].map((f) => (
+                <div
+                  key={f.id}
+                  onClick={() => setFrequency(f.id)}
+                  className={`p-4 rounded-2xl border cursor-pointer transition-all ${
+                    frequency === f.id
+                      ? 'border-brand-600 bg-brand-50/40 ring-2 ring-brand-500 shadow-xs'
+                      : 'border-slate-200 hover:border-slate-300 bg-white'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-1">
+                    <h4 className="text-xs font-bold text-slate-900">{f.title}</h4>
+                    <span className="text-[10px] font-bold bg-citrus-100 text-citrus-800 px-2 py-0.5 rounded-full">
+                      {f.badge}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 leading-snug">{f.desc}</p>
+                </div>
+              ))}
+            </div>
+
+            {/* Time Slot & Start Date */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                  Preferred Delivery Slot
+                </label>
+                <div className="relative">
+                  <Clock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <select
+                    value={deliverySlot}
+                    onChange={(e) => setDeliverySlot(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  >
+                    <option value="6:00 AM - 8:00 AM">6:00 AM - 8:00 AM (Recommended Early Dawn)</option>
+                    <option value="8:00 AM - 10:00 AM">8:00 AM - 10:00 AM (Breakfast Slot)</option>
+                    <option value="5:00 PM - 7:00 PM">5:00 PM - 7:00 PM (Post-Workout Evening)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                  Subscription Start Date
+                </label>
+                <input
+                  type="date"
+                  value={startDate}
+                  min={new Date().toISOString().split('T')[0]}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* STEP 3: DELIVERY DETAILS & ADDRESS */}
+          <div className="bg-white rounded-3xl border border-slate-100 p-6 sm:p-8 shadow-sm space-y-4">
+            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-4">
+              <span className="w-6 h-6 rounded-full bg-brand-100 text-brand-700 text-xs flex items-center justify-center font-bold">
+                3
+              </span>
+              Delivery Address & Contact
+            </h2>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                  Delivery Street Address
+                </label>
+                <input
+                  type="text"
+                  value={deliveryAddress}
+                  onChange={(e) => setDeliveryAddress(e.target.value)}
+                  placeholder="e.g. LPU Hostel Block 3, Room 412, Phagwara, Punjab"
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                    Contact Phone Number
+                  </label>
+                  <input
+                    type="text"
+                    value={contactPhone}
+                    onChange={(e) => setContactPhone(e.target.value)}
+                    placeholder="+91 98123 45678"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                    Custom Plan Label
+                  </label>
+                  <input
+                    type="text"
+                    value={planName}
+                    onChange={(e) => setPlanName(e.target.value)}
+                    placeholder="e.g. Exam Detox Box"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right 1 Column: Live Summary & Checkout Card */}
+        <div className="space-y-6 lg:sticky lg:top-28">
+          <div className="bg-white rounded-3xl border border-slate-100 p-6 sm:p-7 shadow-lg space-y-6">
+            <div className="border-b border-slate-100 pb-4">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-brand-600 block">
+                Subscription Order Summary
+              </span>
+              <h3 className="text-xl font-extrabold text-slate-900 mt-0.5">
+                {planName || 'Custom Plan'}
+              </h3>
+            </div>
+
+            {/* Calculations Breakdown */}
+            <div className="space-y-3 text-xs">
+              <div className="flex items-center justify-between text-slate-600">
+                <span>Selected Juices:</span>
+                <span className="font-bold text-slate-800">{items.length} recipes</span>
+              </div>
+              <div className="flex items-center justify-between text-slate-600">
+                <span>Daily Bottles:</span>
+                <span className="font-bold text-slate-800">{totalBottlesPerDay} bottles</span>
+              </div>
+              <div className="flex items-center justify-between text-slate-600">
+                <span>Per Delivery Subtotal:</span>
+                <span className="font-bold text-slate-800">₹{planSummary.dailyTotal}</span>
+              </div>
+              <div className="flex items-center justify-between text-slate-600">
+                <span>Monthly Deliveries:</span>
+                <span className="font-bold text-slate-800">{planSummary.daysPerMonth} days ({frequency})</span>
+              </div>
+              <div className="flex items-center justify-between text-slate-600">
+                <span>Total Monthly Bottles:</span>
+                <span className="font-bold text-slate-800">{planSummary.totalBottlesPerMonth} bottles</span>
+              </div>
+
+              <div className="border-t border-slate-100 my-2 pt-2 space-y-2">
+                <div className="flex items-center justify-between text-slate-500">
+                  <span>Gross Monthly Total:</span>
+                  <span>₹{planSummary.rawMonthlyTotal}</span>
+                </div>
+                <div className="flex items-center justify-between text-emerald-600 font-semibold">
+                  <span className="flex items-center gap-1">
+                    <Sparkles className="w-3.5 h-3.5" /> Plan Discount ({planSummary.discountPercentage}%):
+                  </span>
+                  <span>-₹{planSummary.discountAmount}</span>
+                </div>
+              </div>
+
+              {/* Final Net Amount */}
+              <div className="border-t border-slate-200 pt-3 flex items-baseline justify-between">
+                <div>
+                  <span className="text-xs text-slate-500 font-semibold block">Total Subscription</span>
+                  <span className="text-[10px] text-slate-400">All taxes & glass bottle packaging included</span>
+                </div>
+                <div className="text-right">
+                  <span className="text-2xl font-black text-brand-700">
+                    ₹{planSummary.finalMonthlyTotal}
+                  </span>
+                  <span className="text-[11px] text-slate-400 block">/ month</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Payment Source Selection */}
+            <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-100 space-y-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block">
+                Billing Method
+              </span>
+              <div className="flex items-center justify-between text-xs">
+                <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-700">
+                  <input
+                    type="radio"
+                    name="payment"
+                    value="wallet"
+                    checked={paymentMethod === 'wallet'}
+                    onChange={() => setPaymentMethod('wallet')}
+                    className="text-brand-600 focus:ring-brand-500"
+                  />
+                  JuiceTech Academic Wallet
+                </label>
+                <span className="text-xs font-bold text-emerald-700">
+                  Balance: ₹{user?.walletBalance ?? 500}
+                </span>
+              </div>
+            </div>
+
+            {/* Checkout CTA */}
+            <div className="space-y-3">
+              <Button
+                variant="primary"
+                size="lg"
+                onClick={handleCheckout}
+                isLoading={subscriptionMutation.isPending}
+                disabled={items.length === 0}
+                className="w-full font-bold shadow-md shadow-brand-600/30"
+                icon={CheckCircle}
+              >
+                {isAuthenticated ? 'Schedule & Activate Subscription' : 'Log In to Confirm Subscription'}
+              </Button>
+
+              <div className="text-center text-[11px] text-slate-400 space-y-1">
+                <p className="flex items-center justify-center gap-1">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                  Academic Demonstration Mode. No real card required.
+                </p>
+                <p>Pause or cancel subscription anytime from your dashboard.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Planner;

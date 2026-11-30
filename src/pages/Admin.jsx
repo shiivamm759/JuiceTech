@@ -1,0 +1,496 @@
+import React, { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  Shield,
+  Plus,
+  Edit2,
+  Trash2,
+  CheckCircle,
+  Truck,
+  ShoppingBag,
+  Users,
+  DollarSign,
+  AlertCircle,
+  Sparkles,
+} from 'lucide-react';
+import api from '../services/api';
+import Sidebar from '../components/layout/Sidebar';
+import Button from '../common/Button';
+import Badge from '../common/Badge';
+import Modal from '../common/Modal';
+import Input from '../common/Input';
+import Alert from '../common/Alert';
+import LoadingSpinner from '../common/LoadingSpinner';
+
+/**
+ * UNIT II, IV & V: ADMIN MANAGEMENT CONSOLE
+ * Comprehensive product CRUD, inventory management, and platform-wide subscription monitoring.
+ */
+export const Admin = () => {
+  const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState('products'); // 'products' | 'subscriptions' | 'orders'
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingJuice, setEditingJuice] = useState(null);
+  const [feedback, setFeedback] = useState({ type: '', message: '' });
+
+  // Form State for creating/editing juice
+  const [formData, setFormData] = useState({
+    name: '',
+    tagline: '',
+    category: 'Pure Fruit',
+    description: '',
+    basePrice: '',
+    image: '',
+    ingredients: '',
+  });
+
+  // 1. Fetch Juices
+  const { data: juices = [], isLoading: juicesLoading } = useQuery({
+    queryKey: ['juices', 'admin'],
+    queryFn: async () => {
+      const res = await api.get('/juices');
+      return res.data.data;
+    },
+  });
+
+  // 2. Fetch All Subscriptions
+  const { data: allSubscriptions = [], isLoading: subsLoading } = useQuery({
+    queryKey: ['subscriptions', 'all'],
+    queryFn: async () => {
+      const res = await api.get('/subscriptions');
+      return res.data.data;
+    },
+  });
+
+  // 3. Fetch All Orders
+  const { data: allOrders = [], isLoading: ordersLoading } = useQuery({
+    queryKey: ['orders', 'all'],
+    queryFn: async () => {
+      const res = await api.get('/orders');
+      return res.data.data;
+    },
+  });
+
+  // Create / Edit Mutation
+  const saveJuiceMutation = useMutation({
+    mutationFn: async (payload) => {
+      if (editingJuice) {
+        const res = await api.put(`/juices/${editingJuice._id}`, payload);
+        return res.data;
+      } else {
+        const res = await api.post('/juices', payload);
+        return res.data;
+      }
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['juices'] });
+      setIsModalOpen(false);
+      setEditingJuice(null);
+      resetForm();
+      setFeedback({ type: 'success', message: data.message || 'Product saved successfully!' });
+      setTimeout(() => setFeedback({ type: '', message: '' }), 4000);
+    },
+    onError: (err) => {
+      setFeedback({ type: 'error', message: err.response?.data?.message || 'Failed to save juice.' });
+    },
+  });
+
+  // Delete Juice Mutation
+  const deleteJuiceMutation = useMutation({
+    mutationFn: async (id) => {
+      const res = await api.delete(`/juices/${id}`);
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['juices'] });
+      setFeedback({ type: 'success', message: 'Juice blend deleted from catalogue.' });
+      setTimeout(() => setFeedback({ type: '', message: '' }), 3000);
+    },
+  });
+
+  // Update Order Status Mutation
+  const updateOrderMutation = useMutation({
+    mutationFn: async ({ id, status }) => {
+      const res = await api.patch(`/orders/${id}/status`, { status });
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['orders'] });
+    },
+  });
+
+  const resetForm = () => {
+    setFormData({
+      name: '',
+      tagline: '',
+      category: 'Pure Fruit',
+      description: '',
+      basePrice: '',
+      image: '',
+      ingredients: '',
+    });
+  };
+
+  const openAddModal = () => {
+    setEditingJuice(null);
+    resetForm();
+    setIsModalOpen(true);
+  };
+
+  const openEditModal = (juice) => {
+    setEditingJuice(juice);
+    setFormData({
+      name: juice.name,
+      tagline: juice.tagline || '',
+      category: juice.category,
+      description: juice.description,
+      basePrice: juice.basePrice,
+      image: juice.image,
+      ingredients: juice.ingredients?.join(', ') || '',
+    });
+    setIsModalOpen(true);
+  };
+
+  const handleFormSubmit = (e) => {
+    e.preventDefault();
+    saveJuiceMutation.mutate(formData);
+  };
+
+  const totalRevenue = allOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+      <div className="flex flex-col md:flex-row gap-8 items-start">
+        <Sidebar />
+
+        <main className="flex-1 w-full space-y-8">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-amber-600">
+                Administration Console
+              </span>
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                JuiceTech Operations Center
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                Manage inventory recipes, monitor university subscribers, and control dawn dispatches.
+              </p>
+            </div>
+            <Button variant="primary" size="sm" icon={Plus} onClick={openAddModal}>
+              Add New Blend
+            </Button>
+          </div>
+
+          {feedback.message && <Alert type={feedback.type} message={feedback.message} />}
+
+          {/* Metric KPI Overview */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs space-y-1">
+              <span className="text-xs text-slate-400 font-medium">Catalogue Products</span>
+              <h3 className="text-2xl font-black text-slate-900">{juices.length} Blends</h3>
+            </div>
+            <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs space-y-1">
+              <span className="text-xs text-slate-400 font-medium">Total Subscriptions</span>
+              <h3 className="text-2xl font-black text-brand-700">{allSubscriptions.length} Plans</h3>
+            </div>
+            <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs space-y-1">
+              <span className="text-xs text-slate-400 font-medium">Active Deliveries</span>
+              <h3 className="text-2xl font-black text-citrus-600">{allOrders.length} Shipments</h3>
+            </div>
+            <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs space-y-1">
+              <span className="text-xs text-slate-400 font-medium">Total Billing Flow</span>
+              <h3 className="text-2xl font-black text-slate-900">₹{totalRevenue}</h3>
+            </div>
+          </div>
+
+          {/* Tab Navigation */}
+          <div className="flex items-center gap-2 border-b border-slate-100 pb-2">
+            {[
+              { id: 'products', label: 'Juice Catalogue CRUD' },
+              { id: 'subscriptions', label: 'Subscriptions Management' },
+              { id: 'orders', label: 'Delivery Dispatches' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`px-4 py-2 rounded-2xl text-xs font-bold transition-all ${
+                  activeTab === tab.id
+                    ? 'bg-amber-600 text-white shadow-xs'
+                    : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* TAB 1: PRODUCT CATALOGUE CRUD */}
+          {activeTab === 'products' && (
+            <div className="bg-white rounded-3xl border border-slate-100 p-6 shadow-sm space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 className="text-base font-bold text-slate-900">Catalogue Inventory</h3>
+                <span className="text-xs text-slate-400">{juices.length} live products</span>
+              </div>
+
+              {juicesLoading ? (
+                <LoadingSpinner message="Fetching catalogue..." />
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-100 text-slate-400 uppercase tracking-wider">
+                        <th className="pb-3 font-semibold">Image</th>
+                        <th className="pb-3 font-semibold">Blend Name</th>
+                        <th className="pb-3 font-semibold">Category</th>
+                        <th className="pb-3 font-semibold">Base Price</th>
+                        <th className="pb-3 font-semibold">Rating</th>
+                        <th className="pb-3 font-semibold text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-50">
+                      {juices.map((juice) => (
+                        <tr key={juice._id} className="hover:bg-slate-50/50">
+                          <td className="py-3">
+                            <img
+                              src={juice.image}
+                              alt={juice.name}
+                              className="w-10 h-10 rounded-xl object-cover border border-slate-200"
+                            />
+                          </td>
+                          <td className="py-3 font-bold text-slate-800">
+                            {juice.name}
+                            <span className="block text-[10px] text-slate-400 font-normal">
+                              {juice.tagline}
+                            </span>
+                          </td>
+                          <td className="py-3">
+                            <Badge variant="brand">{juice.category}</Badge>
+                          </td>
+                          <td className="py-3 font-extrabold text-slate-900">₹{juice.basePrice}</td>
+                          <td className="py-3 text-amber-500 font-bold">★ {juice.rating}</td>
+                          <td className="py-3 text-right space-x-2">
+                            <button
+                              onClick={() => openEditModal(juice)}
+                              className="p-1.5 text-slate-600 hover:text-amber-600 rounded-lg hover:bg-slate-100"
+                              title="Edit"
+                            >
+                              <Edit2 className="w-4 h-4 inline" />
+                            </button>
+                            <button
+                              onClick={() => deleteJuiceMutation.mutate(juice._id)}
+                              className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-slate-100"
+                              title="Delete"
+                            >
+                              <Trash2 className="w-4 h-4 inline" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 2: SUBSCRIPTIONS */}
+          {activeTab === 'subscriptions' && (
+            <div className="bg-white rounded-3xl border border-slate-100 p-6 shadow-sm space-y-4">
+              <h3 className="text-base font-bold text-slate-900 border-b border-slate-100 pb-3">
+                All Customer Subscriptions
+              </h3>
+              {subsLoading ? (
+                <LoadingSpinner />
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-100 text-slate-400 uppercase tracking-wider">
+                        <th className="pb-3 font-semibold">User ID</th>
+                        <th className="pb-3 font-semibold">Plan Name</th>
+                        <th className="pb-3 font-semibold">Frequency</th>
+                        <th className="pb-3 font-semibold">Monthly Total</th>
+                        <th className="pb-3 font-semibold">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-50">
+                      {allSubscriptions.map((sub) => (
+                        <tr key={sub._id}>
+                          <td className="py-3 font-mono text-slate-500">{sub.user?._id || sub.user}</td>
+                          <td className="py-3 font-bold text-slate-800">{sub.planName}</td>
+                          <td className="py-3 text-slate-600">{sub.frequency}</td>
+                          <td className="py-3 font-extrabold text-slate-900">₹{sub.monthlyTotal}</td>
+                          <td className="py-3">
+                            <Badge variant={sub.status === 'active' ? 'brand' : 'amber'}>
+                              {sub.status.toUpperCase()}
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 3: DISPATCH ORDERS */}
+          {activeTab === 'orders' && (
+            <div className="bg-white rounded-3xl border border-slate-100 p-6 shadow-sm space-y-4">
+              <h3 className="text-base font-bold text-slate-900 border-b border-slate-100 pb-3">
+                Delivery Dispatch Orders
+              </h3>
+              {ordersLoading ? (
+                <LoadingSpinner />
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-100 text-slate-400 uppercase tracking-wider">
+                        <th className="pb-3 font-semibold">Order ID</th>
+                        <th className="pb-3 font-semibold">Delivery Date</th>
+                        <th className="pb-3 font-semibold">Slot</th>
+                        <th className="pb-3 font-semibold">Status</th>
+                        <th className="pb-3 font-semibold text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-50">
+                      {allOrders.map((ord) => (
+                        <tr key={ord._id}>
+                          <td className="py-3 font-bold text-slate-800">{ord.orderId}</td>
+                          <td className="py-3 text-slate-600">
+                            {new Date(ord.deliveryDate).toLocaleDateString()}
+                          </td>
+                          <td className="py-3 text-slate-600">{ord.deliverySlot}</td>
+                          <td className="py-3">
+                            <Badge
+                              variant={
+                                ord.status === 'Delivered'
+                                  ? 'brand'
+                                  : ord.status === 'Out for Delivery'
+                                  ? 'citrus'
+                                  : 'blue'
+                              }
+                            >
+                              {ord.status}
+                            </Badge>
+                          </td>
+                          <td className="py-3 text-right">
+                            <select
+                              value={ord.status}
+                              onChange={(e) =>
+                                updateOrderMutation.mutate({ id: ord._id, status: e.target.value })
+                              }
+                              className="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2 py-1"
+                            >
+                              <option value="Scheduled">Scheduled</option>
+                              <option value="Out for Delivery">Out for Delivery</option>
+                              <option value="Delivered">Delivered</option>
+                              <option value="Cancelled">Cancelled</option>
+                            </select>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Add / Edit Juice Modal */}
+          <Modal
+            isOpen={isModalOpen}
+            onClose={() => setIsModalOpen(false)}
+            title={editingJuice ? 'Edit Juice Blend' : 'Add New Cold-Pressed Recipe'}
+          >
+            <form onSubmit={handleFormSubmit} className="space-y-4">
+              <Input
+                label="Juice Name"
+                placeholder="e.g. Pure Pomegranate Elixir"
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                required
+              />
+
+              <Input
+                label="Tagline / Short Summary"
+                placeholder="e.g. Heart-healthy antioxidant powerhouse"
+                value={formData.tagline}
+                onChange={(e) => setFormData({ ...formData, tagline: e.target.value })}
+              />
+
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                  Category
+                </label>
+                <select
+                  value={formData.category}
+                  onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                >
+                  <option value="Detox Greens">Detox Greens</option>
+                  <option value="Immunity Citrus">Immunity Citrus</option>
+                  <option value="Energy Boosters">Energy Boosters</option>
+                  <option value="Pure Fruit">Pure Fruit</option>
+                  <option value="Protein & Recovery">Protein & Recovery</option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <Input
+                  label="Base Price (₹ for 500ml)"
+                  type="number"
+                  placeholder="130"
+                  value={formData.basePrice}
+                  onChange={(e) => setFormData({ ...formData, basePrice: e.target.value })}
+                  required
+                />
+                <Input
+                  label="Image URL"
+                  placeholder="https://images.unsplash.com/..."
+                  value={formData.image}
+                  onChange={(e) => setFormData({ ...formData, image: e.target.value })}
+                  required
+                />
+              </div>
+
+              <Input
+                label="Ingredients (Comma-separated)"
+                placeholder="Spinach, Green Apple, Cucumber, Lemon"
+                value={formData.ingredients}
+                onChange={(e) => setFormData({ ...formData, ingredients: e.target.value })}
+                required
+              />
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                  Description
+                </label>
+                <textarea
+                  rows="3"
+                  value={formData.description}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  placeholder="Detailed health description and taste notes..."
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  required
+                />
+              </div>
+
+              <div className="pt-3 flex justify-end gap-3 border-t border-slate-100">
+                <Button variant="ghost" onClick={() => setIsModalOpen(false)}>
+                  Cancel
+                </Button>
+                <Button variant="primary" type="submit" isLoading={saveJuiceMutation.isPending}>
+                  {editingJuice ? 'Update Recipe' : 'Publish to Menu'}
+                </Button>
+              </div>
+            </form>
+          </Modal>
+        </main>
+      </div>
+    </div>
+  );
+};
+
+export default Admin;

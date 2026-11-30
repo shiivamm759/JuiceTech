@@ -1,0 +1,27 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-[#faf9f5] text-slate-800 font-sans antialiased;
+  }
+}
+
+/* Custom modern styling for undergraduate portfolio presentation */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(229, 231, 235, 0.8);
+}
+
+.gradient-green-badge {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+}
+
+.gradient-citrus-badge {
+  background: linear-gradient(135deg, #fb923c 0%, #ea580c 100%);
+}
