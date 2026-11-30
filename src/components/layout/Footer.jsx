@@ -1,16 +1,13 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Sparkles, Heart, ShieldCheck, Truck, RefreshCw, Mail } from 'lucide-react';
+import { Sparkles, ShieldCheck } from 'lucide-react';
 
-/**
- * UNIT II: FOOTER COMPONENT
- * Clean, structured semantic footer with university course attribution.
- */
 export const Footer = () => {
   return (
     <footer className="bg-slate-900 text-slate-300 pt-16 pb-12 border-t border-slate-800">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-10 pb-12 border-b border-slate-800">
+
           {/* Brand Info */}
           <div className="space-y-4 md:col-span-1">
             <div className="flex items-center gap-2.5">
@@ -33,26 +30,10 @@ export const Footer = () => {
           <div className="space-y-3">
             <h4 className="text-sm font-semibold text-white uppercase tracking-wider">Explore Juices</h4>
             <ul className="space-y-2 text-sm text-slate-400">
-              <li>
-                <Link to="/juices" className="hover:text-brand-400 transition-colors">
-                  All Cold-Pressed Juices
-                </Link>
-              </li>
-              <li>
-                <Link to="/juices?category=Detox+Greens" className="hover:text-brand-400 transition-colors">
-                  Detox Greens Collection
-                </Link>
-              </li>
-              <li>
-                <Link to="/juices?category=Immunity+Citrus" className="hover:text-brand-400 transition-colors">
-                  Immunity Citrus Blends
-                </Link>
-              </li>
-              <li>
-                <Link to="/juices?category=Energy+Boosters" className="hover:text-brand-400 transition-colors">
-                  Energy & Stamina Boosters
-                </Link>
-              </li>
+              <li><Link to="/juices" className="hover:text-brand-400 transition-colors">All Cold-Pressed Juices</Link></li>
+              <li><Link to="/juices?category=Detox+Greens" className="hover:text-brand-400 transition-colors">Detox Greens Collection</Link></li>
+              <li><Link to="/juices?category=Immunity+Citrus" className="hover:text-brand-400 transition-colors">Immunity Citrus Blends</Link></li>
+              <li><Link to="/juices?category=Energy+Boosters" className="hover:text-brand-400 transition-colors">Energy & Stamina Boosters</Link></li>
             </ul>
           </div>
 
@@ -60,35 +41,21 @@ export const Footer = () => {
           <div className="space-y-3">
             <h4 className="text-sm font-semibold text-white uppercase tracking-wider">Subscription</h4>
             <ul className="space-y-2 text-sm text-slate-400">
-              <li>
-                <Link to="/planner" className="hover:text-brand-400 transition-colors">
-                  Custom Box Planner
-                </Link>
-              </li>
-              <li>
-                <Link to="/redux-demo" className="hover:text-brand-400 transition-colors">
-                  Eco-Rewards & Recycling
-                </Link>
-              </li>
-              <li>
-                <Link to="/dashboard" className="hover:text-brand-400 transition-colors">
-                  Manage Deliveries
-                </Link>
-              </li>
-              <li>
-                <Link to="/wallet" className="hover:text-brand-400 transition-colors">
-                  Student Digital Wallet
-                </Link>
-              </li>
+              <li><Link to="/planner" className="hover:text-brand-400 transition-colors">Custom Box Planner</Link></li>
+              <li><Link to="/redux-demo" className="hover:text-brand-400 transition-colors">Eco-Rewards & Recycling</Link></li>
+              <li><Link to="/dashboard" className="hover:text-brand-400 transition-colors">Manage Deliveries</Link></li>
+              <li><Link to="/wallet" className="hover:text-brand-400 transition-colors">Student Digital Wallet</Link></li>
             </ul>
           </div>
 
-          {/* Academic Project Info */}
+          {/* Academic Submission */}
           <div className="space-y-3 bg-slate-800/60 p-5 rounded-2xl border border-slate-700/60">
             <span className="inline-block text-[11px] font-bold uppercase tracking-widest text-citrus-400">
               Academic Submission
             </span>
-            <h4 className="text-sm font-bold text-white">INT252 – Web App Development with ReactJS</h4>
+            <h4 className="text-sm font-bold text-white">
+              INT252 – Web App Development with ReactJS
+            </h4>
             <p className="text-xs text-slate-400 leading-relaxed">
               Developed as a 3rd-year B.Tech CSE capstone subject project at Lovely Professional University.
             </p>
@@ -99,11 +66,11 @@ export const Footer = () => {
         </div>
 
         {/* Bottom Credits */}
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
-          <p>© {new Date().getFullYear()} JuiceTech Platform. Built for University Viva & Academic Evaluation.</p>
-          <p className="flex items-center gap-1.5">
-            Crafted with <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" /> by 3rd-Year B.Tech CSE
+        <div className="pt-8 flex flex-col sm:flex-row items-center justify-center text-xs text-slate-500 gap-4">
+          <p>
+            © {new Date().getFullYear()} JuiceTech Platform. All rights reserved.
           </p>
+          <p>Crafted by Team JuiceTech</p>
         </div>
       </div>
     </footer>
