@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -38,6 +38,12 @@ export const Admin = () => {
   const queryClient = useQueryClient();
 
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'orders' | 'subscriptions' | 'products' | 'users'
+  const tabsRef = useRef(null);
+
+  const navigateToTab = (tab) => {
+    setActiveTab(tab);
+    tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
   const [orderSearch, setOrderSearch] = useState('');
   const [orderStatusFilter, setOrderStatusFilter] = useState('All');
   const [pendingStatuses, setPendingStatuses] = useState({});
@@ -618,7 +624,11 @@ export const Admin = () => {
 
         {/* 4 KPI Stat Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-xs flex items-start justify-between">
+          <button
+            type="button"
+            onClick={() => navigateToTab('users')}
+            className="bg-white rounded-2xl border border-slate-100 p-5 shadow-xs flex items-start justify-between text-left w-full cursor-pointer hover:shadow-md hover:border-emerald-200 transition-all"
+          >
             <div className="space-y-1">
               <span className="text-xs font-medium text-slate-500 block">Total Users</span>
               <h3 className="text-2xl font-black text-slate-900">{allUsers.length}</h3>
@@ -629,9 +639,13 @@ export const Admin = () => {
             <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
               <Users className="w-4 h-4" />
             </div>
-          </div>
+          </button>
 
-          <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-xs flex items-start justify-between">
+          <button
+            type="button"
+            onClick={() => navigateToTab('subscriptions')}
+            className="bg-white rounded-2xl border border-slate-100 p-5 shadow-xs flex items-start justify-between text-left w-full cursor-pointer hover:shadow-md hover:border-emerald-200 transition-all"
+          >
             <div className="space-y-1">
               <span className="text-xs font-medium text-slate-500 block">Active Subscriptions</span>
               <h3 className="text-2xl font-black text-slate-900">{activeSubs.length}</h3>
@@ -642,9 +656,13 @@ export const Admin = () => {
             <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
               <RefreshCw className="w-4 h-4" />
             </div>
-          </div>
+          </button>
 
-          <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-xs flex items-start justify-between">
+          <button
+            type="button"
+            onClick={() => navigateToTab('orders')}
+            className="bg-white rounded-2xl border border-slate-100 p-5 shadow-xs flex items-start justify-between text-left w-full cursor-pointer hover:shadow-md hover:border-amber-200 transition-all"
+          >
             <div className="space-y-1">
               <span className="text-xs font-medium text-slate-500 block">Pending Deliveries</span>
               <h3 className="text-2xl font-black text-slate-900">{pendingOrdersCount}</h3>
@@ -655,9 +673,13 @@ export const Admin = () => {
             <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
               <Truck className="w-4 h-4" />
             </div>
-          </div>
+          </button>
 
-          <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-xs flex items-start justify-between">
+          <button
+            type="button"
+            onClick={() => navigateToTab('users')}
+            className="bg-white rounded-2xl border border-slate-100 p-5 shadow-xs flex items-start justify-between text-left w-full cursor-pointer hover:shadow-md hover:border-emerald-200 transition-all"
+          >
             <div className="space-y-1">
               <span className="text-xs font-medium text-slate-500 block">Total Wallet Pool</span>
               <h3 className="text-2xl font-black text-emerald-700">
@@ -668,7 +690,7 @@ export const Admin = () => {
             <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
               <IndianRupee className="w-4 h-4" />
             </div>
-          </div>
+          </button>
         </div>
 
         {/* 2 Health & Fulfillment Progress Cards */}
@@ -735,7 +757,10 @@ export const Admin = () => {
         </div>
 
         {/* Pill Tab Navigation Bar */}
-        <div className="bg-white rounded-2xl border border-slate-100 p-2 shadow-xs flex flex-wrap items-center justify-between gap-2">
+        <div
+          ref={tabsRef}
+          className="bg-white rounded-2xl border border-slate-100 p-2 shadow-xs flex flex-wrap items-center justify-between gap-2 scroll-mt-20"
+        >
           <div className="flex flex-wrap items-center gap-1.5">
             {[
               { id: 'overview', label: 'Overview', icon: LayoutGrid },
