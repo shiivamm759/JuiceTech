@@ -87,7 +87,7 @@ export const Login = () => {
         <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              ⚡ University Viva Demo Quick-Fill
+              ⚡ Demo Quick-Fill
             </span>
           </div>
           <div className="grid grid-cols-2 gap-2">
