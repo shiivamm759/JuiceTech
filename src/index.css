@@ -25,3 +25,23 @@
 .gradient-citrus-badge {
   background: linear-gradient(135deg, #fb923c 0%, #ea580c 100%);
 }
+
+/* Smooth horizontal infinite card slider for Homepage */
+@keyframes slideHorizontal {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-slide-horizontal {
+  display: flex;
+  width: max-content;
+  animation: slideHorizontal 28s linear infinite;
+}
+
+.animate-slide-horizontal:hover {
+  animation-play-state: paused;
+}

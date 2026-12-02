@@ -128,10 +128,22 @@ export const Home = () => {
         {isLoading && !featuredJuices.length ? (
           <LoadingSpinner message="Fetching freshly pressed juices..." />
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {featuredJuices.map((juice) => (
-              <JuiceCard key={juice._id} juice={juice} />
-            ))}
+          <div className="relative overflow-hidden py-2">
+            {/* Soft edge fade gradients */}
+            <div className="pointer-events-none absolute inset-y-0 left-0 w-10 sm:w-16 bg-gradient-to-r from-[#faf9f5] to-transparent z-10" />
+            <div className="pointer-events-none absolute inset-y-0 right-0 w-10 sm:w-16 bg-gradient-to-l from-[#faf9f5] to-transparent z-10" />
+
+            {/* Continuous Horizontal Animated Slider (pauses on hover) */}
+            <div className="animate-slide-horizontal gap-6">
+              {[...featuredJuices, ...featuredJuices].map((juice, index) => (
+                <div
+                  key={`${juice._id || juice.id}-${index}`}
+                  className="w-[280px] sm:w-[300px] flex-shrink-0 transition-transform duration-300 hover:-translate-y-1.5"
+                >
+                  <JuiceCard juice={juice} />
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </section>
