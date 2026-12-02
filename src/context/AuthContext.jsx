@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import bcrypt from 'bcryptjs';
 import api from '../services/api';
 import { supabase } from '../services/supabaseClient';
@@ -13,6 +14,8 @@ import { supabase } from '../services/supabaseClient';
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
+  const queryClient = useQueryClient();
+
   const [user, setUser] = useState(() => {
     const saved = localStorage.getItem('juicetech_user');
     return saved ? JSON.parse(saved) : null;
@@ -76,6 +79,7 @@ export const AuthProvider = ({ children }) => {
   // Login handler
   const login = async (email, password) => {
     const cleanEmail = (email || '').toLowerCase().trim();
+    queryClient.clear();
 
     // 1. Try Express API first
     try {
@@ -165,6 +169,7 @@ export const AuthProvider = ({ children }) => {
   // Register handler
   const register = async (formData) => {
     const cleanEmail = (formData.email || '').toLowerCase().trim();
+    queryClient.clear();
 
     // 1. Try Express API
     try {
@@ -250,6 +255,7 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
     localStorage.removeItem('juicetech_token');
     localStorage.removeItem('juicetech_user');
+    queryClient.clear();
   };
 
   // Update local wallet balance state dynamically

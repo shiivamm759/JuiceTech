@@ -58,7 +58,7 @@ export const Register = () => {
     try {
       const res = await register(formData);
       if (res.success) {
-        navigate('/dashboard');
+        navigate(res.user?.role === 'admin' ? '/admin' : '/dashboard', { replace: true });
       } else {
         setServerError(res.message || 'Registration failed.');
       }

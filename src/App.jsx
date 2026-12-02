@@ -67,7 +67,7 @@ export function App() {
           <Route
             path="/dashboard"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute customerOnly>
                 <Dashboard />
               </ProtectedRoute>
             }
@@ -75,7 +75,7 @@ export function App() {
           <Route
             path="/subscriptions"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute customerOnly>
                 <Subscriptions />
               </ProtectedRoute>
             }
@@ -83,7 +83,7 @@ export function App() {
           <Route
             path="/orders"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute customerOnly>
                 <Orders />
               </ProtectedRoute>
             }
@@ -91,7 +91,7 @@ export function App() {
           <Route
             path="/wallet"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute customerOnly>
                 <Wallet />
               </ProtectedRoute>
             }

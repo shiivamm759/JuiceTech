@@ -7,7 +7,7 @@ import LoadingSpinner from '../common/LoadingSpinner';
  * UNIT VI: PROTECTED ROUTE COMPONENT
  * Restricts access based on authentication status and user roles.
  */
-export const ProtectedRoute = ({ children, adminOnly = false }) => {
+export const ProtectedRoute = ({ children, adminOnly = false, customerOnly = false }) => {
   const { isAuthenticated, isAdmin, isLoading } = useAuth();
   const location = useLocation();
 
@@ -25,8 +25,13 @@ export const ProtectedRoute = ({ children, adminOnly = false }) => {
   }
 
   if (adminOnly && !isAdmin) {
-    // If not admin, redirect to general dashboard
+    // Customers cannot access admin routes
     return <Navigate to="/dashboard" replace />;
+  }
+
+  if (customerOnly && isAdmin) {
+    // Admins cannot access customer-only dashboard/account routes
+    return <Navigate to="/admin" replace />;
   }
 
   return children;

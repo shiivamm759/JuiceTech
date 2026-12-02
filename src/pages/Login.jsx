@@ -20,11 +20,18 @@ export const Login = () => {
   const [serverError, setServerError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const { login } = useAuth();
+  const { login, isAuthenticated, isAdmin } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const from = location.state?.from?.pathname || '/dashboard';
+  const requestedFrom = location.state?.from?.pathname;
+
+  // Redirect already-authenticated users to their respective portal
+  React.useEffect(() => {
+    if (isAuthenticated) {
+      navigate(isAdmin ? '/admin' : '/dashboard', { replace: true });
+    }
+  }, [isAuthenticated, isAdmin, navigate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -46,7 +53,14 @@ export const Login = () => {
     try {
       const res = await login(email, password);
       if (res.success) {
-        navigate(from, { replace: true });
+        const loggedInRole = res.user?.role;
+        if (loggedInRole === 'admin') {
+          navigate('/admin', { replace: true });
+        } else {
+          const customerTarget =
+            requestedFrom && requestedFrom !== '/admin' ? requestedFrom : '/dashboard';
+          navigate(customerTarget, { replace: true });
+        }
       } else {
         setServerError(res.message || 'Invalid credentials.');
       }
