@@ -166,16 +166,63 @@ export const Admin = () => {
     refetchInterval: 30000,
   });
 
-  // Create / Edit Mutation
+  // Create / Edit Mutation with Supabase Fallback
   const saveJuiceMutation = useMutation({
     mutationFn: async (payload) => {
-      if (editingJuice) {
-        const res = await api.put(`/juices/${editingJuice._id}`, payload);
-        return res.data;
-      } else {
-        const res = await api.post('/juices', payload);
-        return res.data;
+      try {
+        if (editingJuice) {
+          const res = await api.put(`/juices/${editingJuice._id}`, payload);
+          if (res.data?.success) return res.data;
+        } else {
+          const res = await api.post('/juices', payload);
+          if (res.data?.success) return res.data;
+        }
+      } catch {}
+
+      if (supabase) {
+        if (editingJuice) {
+          const { data, error } = await supabase
+            .from('juices')
+            .update({
+              name: payload.name,
+              tagline: payload.tagline,
+              category: payload.category,
+              description: payload.description,
+              base_price: Number(payload.basePrice),
+              image: payload.image,
+              ingredients: payload.ingredients,
+            })
+            .eq('id', editingJuice._id)
+            .select()
+            .single();
+          if (error) throw new Error(error.message);
+          return { success: true, message: 'Juice updated in Supabase!', data };
+        } else {
+          const newId = 'juice_' + Date.now();
+          const { data, error } = await supabase
+            .from('juices')
+            .insert([
+              {
+                id: newId,
+                name: payload.name,
+                tagline: payload.tagline || 'Fresh Cold-Pressed Blend',
+                category: payload.category,
+                description: payload.description,
+                base_price: Number(payload.basePrice),
+                image: payload.image,
+                ingredients: payload.ingredients,
+                in_stock: true,
+                rating: 4.8,
+                is_featured: true,
+              },
+            ])
+            .select()
+            .single();
+          if (error) throw new Error(error.message);
+          return { success: true, message: 'New juice published to menu & planner!', data };
+        }
       }
+      throw new Error('Failed to save juice.');
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['juices'] });
@@ -186,15 +233,23 @@ export const Admin = () => {
       setTimeout(() => setFeedback({ type: '', message: '' }), 4000);
     },
     onError: (err) => {
-      setFeedback({ type: 'error', message: err.response?.data?.message || 'Failed to save juice.' });
+      setFeedback({ type: 'error', message: err.response?.data?.message || err.message || 'Failed to save juice.' });
     },
   });
 
-  // Delete Juice Mutation
+  // Delete Juice Mutation with Supabase Fallback
   const deleteJuiceMutation = useMutation({
     mutationFn: async (id) => {
-      const res = await api.delete(`/juices/${id}`);
-      return res.data;
+      try {
+        const res = await api.delete(`/juices/${id}`);
+        if (res.data?.success) return res.data;
+      } catch {}
+      if (supabase) {
+        const { error } = await supabase.from('juices').delete().eq('id', id);
+        if (error) throw new Error(error.message);
+        return { success: true };
+      }
+      throw new Error('Failed to delete juice.');
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['juices'] });
