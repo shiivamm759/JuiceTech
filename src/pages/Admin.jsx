@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import { supabase } from '../services/supabaseClient';
-import Sidebar from '../components/layout/Sidebar';
 import Button from '../common/Button';
 import Badge from '../common/Badge';
 import Modal from '../common/Modal';
@@ -325,80 +324,120 @@ export const Admin = () => {
   const totalRevenue = allOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <div className="flex flex-col md:flex-row gap-8 items-start">
-        <Sidebar />
-
-        <main className="flex-1 w-full space-y-8">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
-            <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-amber-600">
-                Administration Console
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      {/* Executive Dark Admin Command Header */}
+      <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl border border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="space-y-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-300 text-xs font-bold uppercase tracking-wider">
+            <Shield className="w-3.5 h-3.5" />
+            Administration Console
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+            JuiceTech Operations Center
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
+            Manage cold-pressed inventory recipes, monitor customer subscriptions, and dispatch daily deliveries.
+          </p>
+          {healthData && (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                Database: {healthData.databaseEngine || 'Supabase (PostgreSQL)'}
               </span>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-                JuiceTech Operations Center
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                Manage inventory recipes, monitor university subscribers, and control dawn dispatches.
-              </p>
-              {healthData && (
-                <div className="flex items-center gap-2 mt-2.5">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    Database: {healthData.databaseEngine || 'Supabase (PostgreSQL)'}
-                  </span>
-                  <span className="text-[11px] text-slate-400">
-                    ({healthData.databaseStatus === 'connected' ? '⚡ Active Cloud Connection' : '💾 Offline Viva Store'})
-                  </span>
-                </div>
-              )}
+              <span className="text-[11px] text-slate-400">
+                ({healthData.databaseStatus === 'connected' ? '⚡ Active Cloud Connection' : '💾 Offline Viva Store'})
+              </span>
             </div>
-            <Button variant="primary" size="sm" icon={Plus} onClick={openAddModal}>
-              Add New Blend
-            </Button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-3 flex-shrink-0">
+          <Button variant="secondary" size="md" icon={Plus} onClick={openAddModal}>
+            Add New Blend
+          </Button>
+        </div>
+      </div>
+
+      {feedback.message && <Alert type={feedback.type} message={feedback.message} />}
+
+      {/* Admin Workspace: Dark Control Rail + Main Operations Panel */}
+      <div className="flex flex-col lg:flex-row gap-8 items-start">
+        {/* Dedicated Admin Control Rail */}
+        <aside className="w-full lg:w-64 bg-slate-900 text-slate-200 rounded-3xl p-4 shadow-lg border border-slate-800 flex flex-col gap-2 flex-shrink-0">
+          <div className="px-3 py-2.5 mb-1 border-b border-slate-800">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-amber-400">
+              Operations Modules
+            </span>
           </div>
 
-          {feedback.message && <Alert type={feedback.type} message={feedback.message} />}
-
-          {/* Metric KPI Overview */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs space-y-1">
-              <span className="text-xs text-slate-400 font-medium">Catalogue Products</span>
-              <h3 className="text-2xl font-black text-slate-900">{juices.length} Blends</h3>
-            </div>
-            <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs space-y-1">
-              <span className="text-xs text-slate-400 font-medium">Total Subscriptions</span>
-              <h3 className="text-2xl font-black text-brand-700">{allSubscriptions.length} Plans</h3>
-            </div>
-            <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs space-y-1">
-              <span className="text-xs text-slate-400 font-medium">Active Deliveries</span>
-              <h3 className="text-2xl font-black text-citrus-600">{allOrders.length} Shipments</h3>
-            </div>
-            <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs space-y-1">
-              <span className="text-xs text-slate-400 font-medium">Total Billing Flow</span>
-              <h3 className="text-2xl font-black text-slate-900">₹{totalRevenue}</h3>
-            </div>
-          </div>
-
-          {/* Tab Navigation */}
-          <div className="flex items-center gap-2 border-b border-slate-100 pb-2">
-            {[
-              { id: 'products', label: 'Juice Catalogue CRUD' },
-              { id: 'subscriptions', label: 'Subscriptions Management' },
-              { id: 'orders', label: 'Delivery Dispatches' },
-            ].map((tab) => (
+          {[
+            { id: 'products', label: 'Juice Catalogue CRUD', icon: ShoppingBag, count: juices.length },
+            { id: 'subscriptions', label: 'Subscriptions Management', icon: Users, count: allSubscriptions.length },
+            { id: 'orders', label: 'Delivery Dispatches', icon: Truck, count: allOrders.length },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`px-4 py-2 rounded-2xl text-xs font-bold transition-all ${
-                  activeTab === tab.id
-                    ? 'bg-amber-600 text-white shadow-xs'
-                    : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200'
+                className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-semibold transition-all ${
+                  isActive
+                    ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                 }`}
               >
-                {tab.label}
+                <span className="flex items-center gap-2.5">
+                  <Icon className="w-4 h-4" />
+                  {tab.label}
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    isActive ? 'bg-slate-900/20 text-slate-950' : 'bg-slate-800 text-slate-400'
+                  }`}
+                >
+                  {tab.count}
+                </span>
               </button>
-            ))}
+            );
+          })}
+
+          <div className="mt-3 pt-3 border-t border-slate-800 px-3 py-2 space-y-1">
+            <span className="text-[10px] uppercase tracking-wider text-slate-400 block">
+              Platform Billing Flow
+            </span>
+            <span className="text-xl font-black text-amber-400 block">₹{totalRevenue}</span>
+          </div>
+        </aside>
+
+        {/* Main Operations Content */}
+        <main className="flex-1 w-full space-y-6">
+          {/* Metric KPI Overview */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-white p-5 rounded-2xl border-l-4 border-l-slate-800 border border-slate-100 shadow-xs space-y-1">
+              <span className="text-xs text-slate-400 font-medium flex items-center justify-between">
+                Catalogue Products <ShoppingBag className="w-4 h-4 text-slate-400" />
+              </span>
+              <h3 className="text-2xl font-black text-slate-900">{juices.length} Blends</h3>
+            </div>
+            <div className="bg-white p-5 rounded-2xl border-l-4 border-l-amber-500 border border-slate-100 shadow-xs space-y-1">
+              <span className="text-xs text-slate-400 font-medium flex items-center justify-between">
+                Total Subscriptions <Users className="w-4 h-4 text-amber-500" />
+              </span>
+              <h3 className="text-2xl font-black text-slate-900">{allSubscriptions.length} Plans</h3>
+            </div>
+            <div className="bg-white p-5 rounded-2xl border-l-4 border-l-citrus-500 border border-slate-100 shadow-xs space-y-1">
+              <span className="text-xs text-slate-400 font-medium flex items-center justify-between">
+                Active Deliveries <Truck className="w-4 h-4 text-citrus-500" />
+              </span>
+              <h3 className="text-2xl font-black text-citrus-600">{allOrders.length} Shipments</h3>
+            </div>
+            <div className="bg-white p-5 rounded-2xl border-l-4 border-l-emerald-600 border border-slate-100 shadow-xs space-y-1">
+              <span className="text-xs text-slate-400 font-medium flex items-center justify-between">
+                Total Billing Flow <DollarSign className="w-4 h-4 text-emerald-600" />
+              </span>
+              <h3 className="text-2xl font-black text-emerald-700">₹{totalRevenue}</h3>
+            </div>
           </div>
 
           {/* TAB 1: PRODUCT CATALOGUE CRUD */}
