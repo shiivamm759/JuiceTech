@@ -24,6 +24,7 @@ export const Button = ({
     outline: 'border-2 border-brand-600 text-brand-700 hover:bg-brand-50 focus:ring-brand-500 bg-transparent',
     ghost: 'text-slate-600 hover:text-brand-700 hover:bg-slate-100 focus:ring-slate-400 bg-transparent',
     danger: 'bg-rose-600 hover:bg-rose-700 text-white focus:ring-rose-500 shadow-rose-600/20',
+    white: 'bg-white hover:bg-slate-100 text-slate-900 shadow-sm hover:shadow-md focus:ring-white',
   };
 
   const sizes = {

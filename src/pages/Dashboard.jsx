@@ -190,7 +190,7 @@ export const Dashboard = () => {
 
             <div className="flex sm:flex-col items-center sm:items-end gap-3 flex-shrink-0">
               <Link to="/planner">
-                <Button size="md" className="bg-white text-slate-900 hover:bg-slate-100 font-bold" icon={Plus}>
+                <Button size="md" variant="white" className="font-bold" icon={Plus}>
                   Build New Plan
                 </Button>
               </Link>

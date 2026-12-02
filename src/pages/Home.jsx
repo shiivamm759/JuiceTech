@@ -324,7 +324,7 @@ export const Home = () => {
           </p>
           <div className="flex items-center justify-center gap-4 pt-2">
             <Link to="/planner">
-              <Button size="lg" className="bg-white text-slate-900 hover:bg-slate-100 font-bold">
+              <Button size="lg" variant="white" className="font-bold">
                 Get Started with Juice Planner
               </Button>
             </Link>
