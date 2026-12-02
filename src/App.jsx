@@ -47,10 +47,13 @@ function NotFound() {
 }
 
 export function App() {
+  const { pathname } = useLocation();
+  const isAdminRoute = pathname.startsWith('/admin');
+
   return (
     <div className="min-h-screen flex flex-col bg-[#faf9f5]">
       <ScrollToTop />
-      <Navbar />
+      {!isAdminRoute && <Navbar />}
 
       <main className="flex-1">
         <Routes>
