@@ -48,16 +48,16 @@ export const Footer = () => {
             </ul>
           </div>
 
-          {/* Academic Submission */}
+          {/* Team JuiceTech */}
           <div className="space-y-3 bg-slate-800/60 p-5 rounded-2xl border border-slate-700/60">
             <span className="inline-block text-[11px] font-bold uppercase tracking-widest text-citrus-400">
-              Academic Submission
+              Team JuiceTech
             </span>
             <h4 className="text-sm font-bold text-white">
-              INT252 – Web App Development with ReactJS
+               Web App Development with ReactJS
             </h4>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Developed as a 3rd-year B.Tech CSE capstone subject project at Lovely Professional University.
+              Developed as a 3rd-year B.Tech CSE Student project at Lovely Professional University.
             </p>
             <div className="pt-2 text-[11px] text-slate-400 border-t border-slate-700/60">
               Vite • React 18 • Supabase (PostgreSQL) • Express • Redux • React Query
