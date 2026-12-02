@@ -291,17 +291,20 @@ export const Home = () => {
                 rating: 5,
               },
             ].map((review, i) => (
-              <div key={i} className="bg-white p-6 rounded-2xl border border-slate-100 shadow-xs space-y-3">
+              <div
+                key={i}
+                className="group bg-white p-6 rounded-2xl border border-slate-100 shadow-xs space-y-3 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-lg hover:border-brand-200"
+              >
                 <div className="flex items-center gap-1 text-amber-400">
                   {[...Array(review.rating)].map((_, s) => (
-                    <Star key={s} className="w-4 h-4 fill-amber-400" />
+                    <Star key={s} className="w-4 h-4 fill-amber-400 transition-transform duration-300 group-hover:scale-110" />
                   ))}
                 </div>
-                <p className="text-xs text-slate-600 italic leading-relaxed">
+                <p className="text-xs text-slate-600 italic leading-relaxed group-hover:text-slate-700 transition-colors">
                   "{review.comment}"
                 </p>
-                <div className="pt-2 border-t border-slate-50">
-                  <h4 className="text-xs font-bold text-slate-800">{review.name}</h4>
+                <div className="pt-2 border-t border-slate-50 group-hover:border-brand-100 transition-colors">
+                  <h4 className="text-xs font-bold text-slate-800 group-hover:text-brand-700 transition-colors">{review.name}</h4>
                   <span className="text-[11px] text-slate-400">{review.role}</span>
                 </div>
               </div>
