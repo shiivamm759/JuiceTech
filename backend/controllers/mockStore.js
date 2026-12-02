@@ -17,7 +17,7 @@ export const mockUsers = [
   },
   {
     _id: 'usr_student_002',
-    name: 'Shivam Sharma',
+    name: 'Shivam',
     email: 'student@juicetech.com',
     password: '$2a$10$hashedStudentPasswordForDemo',
     role: 'customer',

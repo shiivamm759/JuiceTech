@@ -157,7 +157,7 @@ VALUES
   ),
   (
     'usr_student_002',
-    'Shivam Sharma',
+    'Shivam',
     'student@juicetech.com',
     '$2a$10$hashedStudentPasswordForDemo',
     'customer',

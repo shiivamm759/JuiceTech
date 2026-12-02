@@ -40,7 +40,7 @@ const seedData = async () => {
         address: { street: 'JuiceTech HQ, GT Road', city: 'Phagwara', state: 'Punjab', pincode: '144411' },
       },
       {
-        name: 'Shivam Sharma',
+        name: 'Shivam',
         email: 'student@juicetech.com',
         password: studentPassword,
         role: 'customer',
