@@ -50,6 +50,16 @@ export const createSubscription = async (req, res) => {
           .eq('id', userId)
           .maybeSingle();
 
+        if (paymentMethod === 'wallet') {
+          const checkBal = Number(profileCheck?.wallet_balance ?? 0);
+          if (checkBal < orderAmount) {
+            return res.status(400).json({
+              success: false,
+              message: `Insufficient wallet balance (₹${checkBal}). Required: ₹${orderAmount}. Please recharge your wallet or use UPI/Card.`,
+            });
+          }
+        }
+
         if (!profileCheck) {
           await supabase.from('profiles').upsert([
             {

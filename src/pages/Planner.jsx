@@ -13,6 +13,7 @@ import {
   CreditCard,
   Smartphone,
   Wallet as WalletIcon,
+  AlertTriangle,
 } from 'lucide-react';
 import api from '../services/api';
 import { supabase } from '../services/supabaseClient';
@@ -62,6 +63,7 @@ export const Planner = () => {
   const [formError, setFormError] = useState('');
   const [quickAddCategory, setQuickAddCategory] = useState('All');
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [isInsufficientFundsOpen, setIsInsufficientFundsOpen] = useState(false);
   const [pendingPayload, setPendingPayload] = useState(null);
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [upiId, setUpiId] = useState('student@upi');
@@ -127,6 +129,9 @@ export const Planner = () => {
 
         const currentBal = Number(profile?.wallet_balance ?? user?.walletBalance ?? 0);
         const isWalletPayment = payload.paymentMethod === 'wallet';
+        if (isWalletPayment && currentBal < orderAmount) {
+          throw new Error('Insufficient wallet balance. Please add funds or pay via UPI/Card.');
+        }
         const newBal = isWalletPayment ? currentBal - orderAmount : currentBal;
 
         if (!profile) {
@@ -306,12 +311,21 @@ export const Planner = () => {
     };
 
     setPendingPayload(payload);
+    if (paymentMethod === 'wallet' && (user?.walletBalance ?? 0) < planSummary.dailyTotal) {
+      setIsInsufficientFundsOpen(true);
+      return;
+    }
     setIsPaymentModalOpen(true);
   };
 
   const handleConfirmSimulatedPayment = (e) => {
     e.preventDefault();
     if (!pendingPayload) return;
+    if (paymentMethod === 'wallet' && (user?.walletBalance ?? 0) < planSummary.dailyTotal) {
+      setIsPaymentModalOpen(false);
+      setIsInsufficientFundsOpen(true);
+      return;
+    }
     setIsProcessingPayment(true);
     setTimeout(() => {
       setIsProcessingPayment(false);
@@ -889,13 +903,25 @@ export const Planner = () => {
           )}
 
           {paymentMethod === 'wallet' && (
-            <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs space-y-1">
-              <p className="font-semibold text-emerald-900">
+            <div
+              className={`p-3.5 rounded-xl border text-xs space-y-1 ${
+                (user?.walletBalance ?? 0) < planSummary.dailyTotal
+                  ? 'bg-rose-50 border-rose-200'
+                  : 'bg-emerald-50/70 border-emerald-200'
+              }`}
+            >
+              <p
+                className={`font-semibold ${
+                  (user?.walletBalance ?? 0) < planSummary.dailyTotal
+                    ? 'text-rose-900'
+                    : 'text-emerald-900'
+                }`}
+              >
                 Current Wallet Balance: ₹{user?.walletBalance ?? 0}
               </p>
               {(user?.walletBalance ?? 0) < planSummary.dailyTotal && (
-                <p className="text-[11px] text-amber-800">
-                  Shortfall of ₹{planSummary.dailyTotal - (user?.walletBalance ?? 0)} will be recorded as wallet dues and automatically adjusted on your next wallet top-up.
+                <p className="text-[11px] text-rose-700 font-medium">
+                  Insufficient funds (short by ₹{planSummary.dailyTotal - (user?.walletBalance ?? 0)}). Please add money to your wallet or switch to UPI / Card above.
                 </p>
               )}
             </div>
@@ -918,6 +944,59 @@ export const Planner = () => {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Insufficient Wallet Balance Popup */}
+      <Modal
+        isOpen={isInsufficientFundsOpen}
+        onClose={() => setIsInsufficientFundsOpen(false)}
+        title="Insufficient Wallet Balance"
+      >
+        <div className="space-y-4 text-center">
+          <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+            <AlertTriangle className="w-6 h-6" />
+          </div>
+          <div className="space-y-1.5">
+            <h4 className="text-base font-extrabold text-slate-900">
+              Insufficient Funds in Wallet
+            </h4>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              This subscription activation requires{' '}
+              <strong className="text-slate-900">₹{planSummary.dailyTotal}</strong>, but your current
+              JuiceTech Wallet balance is{' '}
+              <strong className="text-rose-600">₹{Math.max(0, user?.walletBalance ?? 0)}</strong>.
+            </p>
+            <p className="text-[11px] font-semibold text-rose-600">
+              You need ₹{Math.max(0, planSummary.dailyTotal - (user?.walletBalance ?? 0))} more to pay via Wallet.
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="flex-1"
+              onClick={() => {
+                setIsInsufficientFundsOpen(false);
+                setPaymentMethod('upi');
+                setIsPaymentModalOpen(true);
+              }}
+            >
+              Pay via UPI / Card
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              className="flex-1"
+              onClick={() => {
+                setIsInsufficientFundsOpen(false);
+                navigate('/wallet');
+              }}
+            >
+              Add Money in Wallet
+            </Button>
+          </div>
+        </div>
       </Modal>
     </div>
   );
