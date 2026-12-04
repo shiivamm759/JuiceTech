@@ -11,6 +11,7 @@ import {
   Wallet,
   CalendarCheck,
   Award,
+  LifeBuoy,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { usePlanner } from '../../context/PlannerContext';
@@ -170,6 +171,14 @@ export const Navbar = () => {
                         <Wallet className="w-4 h-4 text-slate-400" />
                         Digital Wallet
                       </Link>
+
+                      <Link
+                        to="/helpdesk"
+                        className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-brand-600"
+                      >
+                        <LifeBuoy className="w-4 h-4 text-slate-400" />
+                        Helpdesk & Feedback
+                      </Link>
                     </>
                   )}
 
@@ -304,6 +313,13 @@ export const Navbar = () => {
                       className="block px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 rounded-xl"
                     >
                       Wallet (₹{user?.walletBalance ?? 0})
+                    </Link>
+                    <Link
+                      to="/helpdesk"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="block px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 rounded-xl"
+                    >
+                      Helpdesk & Feedback
                     </Link>
                   </>
                 )}

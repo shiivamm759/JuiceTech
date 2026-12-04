@@ -295,3 +295,33 @@ export const mockTransactions = [
     createdAt: new Date(Date.now() - 86400000).toISOString(),
   },
 ];
+
+export const mockTickets = [
+  {
+    _id: 'tkt_sample_001',
+    id: 'tkt_sample_001',
+    user: { name: 'Shivam', email: 'student@juicetech.com' },
+    userId: 'usr_student_002',
+    subject: 'Change morning delivery slot to 6:00 AM',
+    category: 'Subscription',
+    message: 'Hi team, could you please prioritize my morning drop for 6:00 AM before my 8 AM class?',
+    status: 'Replied',
+    adminReply: 'Sure Shivam! We have noted your preference for the early 6:00 AM dispatch wave.',
+    repliedAt: new Date(Date.now() - 3600000).toISOString(),
+    createdAt: new Date(Date.now() - 7200000).toISOString(),
+  },
+];
+
+export const mockFeedback = [
+  {
+    _id: 'fb_sample_001',
+    id: 'fb_sample_001',
+    user: { name: 'Shivam', email: 'student@juicetech.com' },
+    userId: 'usr_student_002',
+    rating: 5,
+    category: 'Juice Taste & Freshness',
+    comment: 'Green Detox Booster tastes super fresh every morning and glass bottles are always chilled!',
+    adminNote: 'Thank you for the awesome review, Shivam!',
+    createdAt: new Date(Date.now() - 86400000).toISOString(),
+  },
+];

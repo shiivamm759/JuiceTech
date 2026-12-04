@@ -10,6 +10,7 @@ import juiceRoutes from './routes/juiceRoutes.js';
 import subscriptionRoutes from './routes/subscriptionRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
 import walletRoutes from './routes/walletRoutes.js';
+import helpdeskRoutes from './routes/helpdeskRoutes.js';
 
 dotenv.config();
 
@@ -37,6 +38,7 @@ app.use('/api/juices', juiceRoutes);
 app.use('/api/subscriptions', subscriptionRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/wallet', walletRoutes);
+app.use('/api/helpdesk', helpdeskRoutes);
 
 // Health check endpoint with database reporting
 app.get('/api/health', async (req, res) => {

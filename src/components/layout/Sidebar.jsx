@@ -8,6 +8,7 @@ import {
   Wallet,
   Shield,
   Award,
+  LifeBuoy,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -79,6 +80,11 @@ export const Sidebar = () => {
           <NavLink to="/redux-demo" className={navLinkClass}>
             <Award className="w-4 h-4 text-citrus-500" />
             Eco-Rewards
+          </NavLink>
+
+          <NavLink to="/helpdesk" className={navLinkClass}>
+            <LifeBuoy className="w-4 h-4 text-brand-500" />
+            Helpdesk & Feedback
           </NavLink>
         </nav>
       )}

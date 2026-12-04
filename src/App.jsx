@@ -15,6 +15,7 @@ import Dashboard from './pages/Dashboard';
 import Subscriptions from './pages/Subscriptions';
 import Orders from './pages/Orders';
 import Wallet from './pages/Wallet';
+import Helpdesk from './pages/Helpdesk';
 import Admin from './pages/Admin';
 import AdminLogin from './pages/AdminLogin';
 import ReduxDemo from './pages/ReduxDemo';
@@ -97,6 +98,14 @@ export function App() {
             element={
               <ProtectedRoute customerOnly>
                 <Wallet />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/helpdesk"
+            element={
+              <ProtectedRoute customerOnly>
+                <Helpdesk />
               </ProtectedRoute>
             }
           />

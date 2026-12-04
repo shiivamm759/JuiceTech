@@ -17,6 +17,9 @@ import {
   LogOut,
   Search,
   CupSoda,
+  MessageSquare,
+  Star,
+  Send,
 } from 'lucide-react';
 import api from '../services/api';
 import { supabase } from '../services/supabaseClient';
@@ -47,6 +50,10 @@ export const Admin = () => {
   const [orderSearch, setOrderSearch] = useState('');
   const [orderStatusFilter, setOrderStatusFilter] = useState('All');
   const [pendingStatuses, setPendingStatuses] = useState({});
+  const [helpdeskSubTab, setHelpdeskSubTab] = useState('tickets'); // 'tickets' | 'feedback'
+  const [ticketReplies, setTicketReplies] = useState({});
+  const [ticketStatusDrafts, setTicketStatusDrafts] = useState({});
+  const [feedbackNotes, setFeedbackNotes] = useState({});
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingJuice, setEditingJuice] = useState(null);
   const [feedback, setFeedback] = useState({ type: '', message: '' });
@@ -199,6 +206,158 @@ export const Admin = () => {
         } catch {}
       }
       return [];
+    },
+  });
+
+  // 5. Fetch All Customer Support Tickets
+  const { data: allTickets = [], isLoading: ticketsLoading } = useQuery({
+    queryKey: ['helpdesk', 'tickets', 'all'],
+    queryFn: async () => {
+      try {
+        const res = await api.get('/helpdesk/tickets');
+        if (res.data?.success && Array.isArray(res.data.data)) {
+          return res.data.data;
+        }
+      } catch {}
+      if (supabase) {
+        try {
+          const { data, error } = await supabase
+            .from('helpdesk_tickets')
+            .select('*, profiles(name, email)')
+            .order('created_at', { ascending: false });
+          if (!error && data) {
+            return data.map((row) => ({
+              _id: row.id,
+              id: row.id,
+              user: row.profiles ? { name: row.profiles.name, email: row.profiles.email } : { name: 'Customer' },
+              userId: row.user_id,
+              subject: row.subject,
+              category: row.category,
+              message: row.message,
+              status: row.status,
+              adminReply: row.admin_reply || '',
+              repliedAt: row.replied_at,
+              createdAt: row.created_at,
+            }));
+          }
+        } catch {}
+      }
+      try {
+        return JSON.parse(localStorage.getItem('juicetech_helpdesk_tickets') || '[]');
+      } catch {
+        return [];
+      }
+    },
+  });
+
+  // 6. Fetch All Customer Feedback
+  const { data: allFeedback = [], isLoading: feedbackLoading } = useQuery({
+    queryKey: ['helpdesk', 'feedback', 'all'],
+    queryFn: async () => {
+      try {
+        const res = await api.get('/helpdesk/feedback');
+        if (res.data?.success && Array.isArray(res.data.data)) {
+          return res.data.data;
+        }
+      } catch {}
+      if (supabase) {
+        try {
+          const { data, error } = await supabase
+            .from('feedback')
+            .select('*, profiles(name, email)')
+            .order('created_at', { ascending: false });
+          if (!error && data) {
+            return data.map((row) => ({
+              _id: row.id,
+              id: row.id,
+              user: row.profiles ? { name: row.profiles.name, email: row.profiles.email } : { name: 'Customer' },
+              userId: row.user_id,
+              rating: Number(row.rating),
+              category: row.category,
+              comment: row.comment,
+              adminNote: row.admin_note || '',
+              createdAt: row.created_at,
+            }));
+          }
+        } catch {}
+      }
+      try {
+        return JSON.parse(localStorage.getItem('juicetech_helpdesk_feedback') || '[]');
+      } catch {
+        return [];
+      }
+    },
+  });
+
+  // Reply to Support Ticket Mutation
+  const replyTicketMutation = useMutation({
+    mutationFn: async ({ id, adminReply, status }) => {
+      try {
+        const res = await api.patch(`/helpdesk/tickets/${id}/reply`, { adminReply, status });
+        if (res.data?.success) return res.data;
+      } catch {}
+      if (supabase) {
+        try {
+          const { data, error } = await supabase
+            .from('helpdesk_tickets')
+            .update({
+              admin_reply: adminReply,
+              status,
+              replied_at: new Date().toISOString(),
+            })
+            .eq('id', id)
+            .select()
+            .maybeSingle();
+          if (!error && data) return { success: true, data };
+        } catch {}
+      }
+      try {
+        const local = JSON.parse(localStorage.getItem('juicetech_helpdesk_tickets') || '[]');
+        const updated = local.map((t) =>
+          t.id === id || t._id === id
+            ? { ...t, adminReply, status, repliedAt: new Date().toISOString() }
+            : t
+        );
+        localStorage.setItem('juicetech_helpdesk_tickets', JSON.stringify(updated));
+      } catch {}
+      return { success: true };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['helpdesk', 'tickets'] });
+      setFeedback({ type: 'success', message: 'Reply sent to customer!' });
+      setTimeout(() => setFeedback({ type: '', message: '' }), 3000);
+    },
+  });
+
+  // Respond to Customer Feedback Mutation
+  const replyFeedbackMutation = useMutation({
+    mutationFn: async ({ id, adminNote }) => {
+      try {
+        const res = await api.patch(`/helpdesk/feedback/${id}/reply`, { adminNote });
+        if (res.data?.success) return res.data;
+      } catch {}
+      if (supabase) {
+        try {
+          const { data, error } = await supabase
+            .from('feedback')
+            .update({ admin_note: adminNote })
+            .eq('id', id)
+            .select()
+            .maybeSingle();
+          if (!error && data) return { success: true, data };
+        } catch {}
+      }
+      try {
+        const local = JSON.parse(localStorage.getItem('juicetech_helpdesk_feedback') || '[]');
+        const updated = local.map((f) => (f.id === id || f._id === id ? { ...f, adminNote } : f));
+        localStorage.setItem('juicetech_helpdesk_feedback', JSON.stringify(updated));
+      } catch {}
+      return { success: true };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['helpdesk', 'feedback'] });
+      setFeedback({ type: 'success', message: 'Feedback response saved!' });
+      setTimeout(() => setFeedback({ type: '', message: '' }), 3000);
     },
   });
 
@@ -768,6 +927,7 @@ export const Admin = () => {
               { id: 'subscriptions', label: `Subscriptions (${allSubscriptions.length})`, icon: RefreshCw },
               { id: 'products', label: `Juice Menu (${juices.length})`, icon: CupSoda },
               { id: 'users', label: `Users (${allUsers.length})`, icon: Users },
+              { id: 'helpdesk', label: `Helpdesk (${allTickets.length})`, icon: MessageSquare },
             ].map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -995,6 +1155,227 @@ export const Admin = () => {
                     ))}
                   </tbody>
                 </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB CONTENT: HELPDESK & FEEDBACK */}
+        {activeTab === 'helpdesk' && (
+          <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">
+                  Customer Helpdesk & Feedback Center
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Reply to customer support tickets and review service ratings.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setHelpdeskSubTab('tickets')}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                    helpdeskSubTab === 'tickets'
+                      ? 'bg-[#1d6b38] text-white shadow-xs'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  Support Tickets ({allTickets.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHelpdeskSubTab('feedback')}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                    helpdeskSubTab === 'feedback'
+                      ? 'bg-amber-500 text-slate-950 shadow-xs'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  Feedback & Ratings ({allFeedback.length})
+                </button>
+              </div>
+            </div>
+
+            {helpdeskSubTab === 'tickets' ? (
+              ticketsLoading ? (
+                <LoadingSpinner message="Fetching customer support tickets..." />
+              ) : allTickets.length === 0 ? (
+                <div className="text-center py-12 text-slate-400 space-y-2">
+                  <MessageSquare className="w-10 h-10 text-slate-300 mx-auto" />
+                  <p className="text-sm font-semibold">No customer support tickets yet.</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {allTickets.map((tkt) => {
+                    const tId = tkt._id || tkt.id;
+                    const customerName = typeof tkt.user === 'object' ? tkt.user?.name : tkt.user;
+                    const customerEmail = typeof tkt.user === 'object' ? tkt.user?.email : '';
+                    const replyText = ticketReplies[tId] ?? tkt.adminReply ?? '';
+                    const statusDraft =
+                      ticketStatusDrafts[tId] ?? (tkt.status === 'Open' ? 'Replied' : tkt.status);
+
+                    return (
+                      <div
+                        key={tId}
+                        className="p-5 rounded-2xl bg-slate-50/70 border border-slate-100 space-y-3"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px] flex items-center justify-center">
+                              {getInitials(customerName)}
+                            </div>
+                            <div>
+                              <h4 className="font-bold text-slate-900 text-sm">{tkt.subject}</h4>
+                              <span className="text-[11px] text-slate-400">
+                                {customerName || 'Customer'} {customerEmail ? `(${customerEmail})` : ''} •{' '}
+                                {new Date(tkt.createdAt).toLocaleString()}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">
+                              {tkt.category}
+                            </span>
+                            <Badge
+                              variant={
+                                tkt.status === 'Resolved'
+                                  ? 'brand'
+                                  : tkt.status === 'Replied'
+                                  ? 'blue'
+                                  : 'amber'
+                              }
+                            >
+                              {tkt.status}
+                            </Badge>
+                          </div>
+                        </div>
+
+                        <p className="text-xs text-slate-700 bg-white p-3.5 rounded-xl border border-slate-100 leading-relaxed">
+                          {tkt.message}
+                        </p>
+
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
+                          <input
+                            type="text"
+                            value={replyText}
+                            onChange={(e) =>
+                              setTicketReplies((prev) => ({ ...prev, [tId]: e.target.value }))
+                            }
+                            placeholder="Write admin reply to customer..."
+                            className="flex-1 px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                          />
+                          <select
+                            value={statusDraft}
+                            onChange={(e) =>
+                              setTicketStatusDrafts((prev) => ({ ...prev, [tId]: e.target.value }))
+                            }
+                            className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700"
+                          >
+                            <option value="Replied">Mark Replied</option>
+                            <option value="Resolved">Mark Resolved</option>
+                            <option value="Open">Keep Open</option>
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!replyText.trim()) return;
+                              replyTicketMutation.mutate({
+                                id: tId,
+                                adminReply: replyText.trim(),
+                                status: statusDraft,
+                              });
+                            }}
+                            disabled={replyTicketMutation.isPending}
+                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#1d6b38] hover:bg-[#17552c] text-white text-xs font-bold transition-colors shadow-xs"
+                          >
+                            <Send className="w-3.5 h-3.5" />
+                            Send Reply
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )
+            ) : feedbackLoading ? (
+              <LoadingSpinner message="Fetching customer feedback..." />
+            ) : allFeedback.length === 0 ? (
+              <p className="text-xs text-slate-400 text-center py-10">No customer feedback submitted yet.</p>
+            ) : (
+              <div className="space-y-4">
+                {allFeedback.map((fb) => {
+                  const fbId = fb._id || fb.id;
+                  const customerName = typeof fb.user === 'object' ? fb.user?.name : fb.user;
+                  const customerEmail = typeof fb.user === 'object' ? fb.user?.email : '';
+                  const noteDraft = feedbackNotes[fbId] ?? fb.adminNote ?? '';
+
+                  return (
+                    <div
+                      key={fbId}
+                      className="p-5 rounded-2xl bg-slate-50/70 border border-slate-100 space-y-3"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px] flex items-center justify-center">
+                            {getInitials(customerName)}
+                          </div>
+                          <div>
+                            <span className="font-bold text-slate-900 text-xs block">
+                              {customerName || 'Customer'}{' '}
+                              {customerEmail && <span className="text-slate-400 font-normal">({customerEmail})</span>}
+                            </span>
+                            <div className="flex items-center gap-1 mt-0.5">
+                              {[1, 2, 3, 4, 5].map((s) => (
+                                <Star
+                                  key={s}
+                                  className={`w-3.5 h-3.5 ${
+                                    s <= fb.rating ? 'text-amber-400 fill-amber-400' : 'text-slate-300'
+                                  }`}
+                                />
+                              ))}
+                              <span className="text-[11px] font-bold text-slate-600 ml-1">{fb.rating}/5</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Badge variant="citrus">{fb.category}</Badge>
+                          <span className="text-[11px] text-slate-400">
+                            {new Date(fb.createdAt).toLocaleDateString()}
+                          </span>
+                        </div>
+                      </div>
+
+                      <p className="text-xs text-slate-700 bg-white p-3.5 rounded-xl border border-slate-100 leading-relaxed">
+                        "{fb.comment}"
+                      </p>
+
+                      <div className="flex items-center gap-2.5">
+                        <input
+                          type="text"
+                          value={noteDraft}
+                          onChange={(e) =>
+                            setFeedbackNotes((prev) => ({ ...prev, [fbId]: e.target.value }))
+                          }
+                          placeholder="Add an admin response or thank-you note..."
+                          className="flex-1 px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!noteDraft.trim()) return;
+                            replyFeedbackMutation.mutate({ id: fbId, adminNote: noteDraft.trim() });
+                          }}
+                          disabled={replyFeedbackMutation.isPending}
+                          className="px-4 py-2 rounded-xl bg-[#1d6b38] hover:bg-[#17552c] text-white text-xs font-bold transition-colors shadow-xs"
+                        >
+                          Save Note
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
