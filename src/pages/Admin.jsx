@@ -728,10 +728,10 @@ export const Admin = () => {
               Role-Based Access Control (Admin)
             </span>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-              JuiceTech Admin Control Center
+              Hello, {user?.name || 'Admin'} 👋
             </h1>
             <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
-              Real-time operations hub for managing customer deliveries, subscriptions, cold-pressed menu pricing, and wallet balances.
+              <span className="font-semibold text-amber-300">JuiceTech Admin Control Center</span> — Real-time operations hub for managing customer deliveries, subscriptions, cold-pressed menu pricing, and wallet balances.
             </p>
           </div>
 
