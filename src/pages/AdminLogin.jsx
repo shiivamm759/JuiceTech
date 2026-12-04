@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import Button from '../common/Button';
 import Input from '../common/Input';
 import Alert from '../common/Alert';
+import ThemeToggle from '../components/common/ThemeToggle';
 import { loginSchema } from '../utils/validators';
 
 /**
@@ -82,13 +83,16 @@ export const AdminLogin = () => {
               ADMIN PORTAL
             </span>
           </div>
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-800/70 hover:bg-emerald-700/80 border border-emerald-700 text-xs font-semibold text-white transition-colors"
-          >
-            <ExternalLink className="w-3.5 h-3.5" />
-            Storefront
-          </Link>
+          <div className="flex items-center gap-2.5">
+            <ThemeToggle variant="admin" />
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-800/70 hover:bg-emerald-700/80 border border-emerald-700 text-xs font-semibold text-white transition-colors"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              Storefront
+            </Link>
+          </div>
         </div>
       </header>
 

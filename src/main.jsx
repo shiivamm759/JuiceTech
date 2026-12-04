@@ -6,6 +6,7 @@ import { Provider as ReduxProvider } from 'react-redux';
 import { store } from './redux/store';
 import { AuthProvider } from './context/AuthContext';
 import { PlannerProvider } from './context/PlannerContext';
+import { ThemeProvider } from './context/ThemeContext';
 import App from './App';
 import './index.css';
 
@@ -29,11 +30,13 @@ ReactDOM.createRoot(document.getElementById('root')).render(
         {/* UNIT VI: CLIENT-SIDE ROUTER */}
         <BrowserRouter>
           {/* UNIT VI: CONTEXT API PROVIDERS */}
-          <AuthProvider>
-            <PlannerProvider>
-              <App />
-            </PlannerProvider>
-          </AuthProvider>
+          <ThemeProvider>
+            <AuthProvider>
+              <PlannerProvider>
+                <App />
+              </PlannerProvider>
+            </AuthProvider>
+          </ThemeProvider>
         </BrowserRouter>
       </QueryClientProvider>
     </ReduxProvider>

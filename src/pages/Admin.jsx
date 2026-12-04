@@ -30,6 +30,7 @@ import Modal from '../common/Modal';
 import Input from '../common/Input';
 import Alert from '../common/Alert';
 import LoadingSpinner from '../common/LoadingSpinner';
+import ThemeToggle from '../components/common/ThemeToggle';
 import { parseReplyHistory, appendReplyHistory } from '../utils/helpdeskHistory';
 
 /**
@@ -739,6 +740,7 @@ export const Admin = () => {
             <span className="hidden sm:inline text-xs font-semibold text-emerald-100">
               {user?.name || 'Admin'}
             </span>
+            <ThemeToggle variant="admin" />
             <Link
               to="/"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-800/70 hover:bg-emerald-700/80 border border-emerald-700 text-xs font-semibold text-white transition-colors"

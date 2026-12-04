@@ -16,6 +16,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { usePlanner } from '../../context/PlannerContext';
 import Button from '../common/Button';
+import ThemeToggle from '../common/ThemeToggle';
 
 /**
  * UNIT II & VI: NAVBAR COMPONENT
@@ -90,7 +91,10 @@ export const Navbar = () => {
         </nav>
 
         {/* Action & Profile Buttons */}
-        <div className="hidden md:flex items-center gap-4">
+        <div className="hidden md:flex items-center gap-3">
+          {/* Day / Dark / System Theme Icon */}
+          <ThemeToggle />
+
           {/* Planner Cart Indicator (Customer/Guest only) */}
           {!(isAuthenticated && isAdmin) && (
             <Link
@@ -221,7 +225,8 @@ export const Navbar = () => {
         </div>
 
         {/* Mobile Hamburger Button */}
-        <div className="flex md:hidden items-center gap-3">
+        <div className="flex md:hidden items-center gap-2">
+          <ThemeToggle />
           {!(isAuthenticated && isAdmin) && (
             <Link to="/planner" className="relative p-2 text-slate-600">
               <ShoppingBag className="w-5 h-5" />
