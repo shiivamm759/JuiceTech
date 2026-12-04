@@ -111,8 +111,9 @@ export const Wallet = () => {
           .eq('id', userId)
           .maybeSingle();
 
-        const currentBal = Number(profile?.wallet_balance ?? user?.walletBalance ?? 500);
+        const currentBal = Number(profile?.wallet_balance ?? user?.walletBalance ?? 0);
         const newBal = currentBal + topUpAmount;
+        const settledDebt = currentBal < 0 ? Math.min(Math.abs(currentBal), topUpAmount) : 0;
 
         if (!profile) {
           await supabase.from('profiles').upsert([
@@ -130,13 +131,18 @@ export const Wallet = () => {
         }
 
         const txnId = 'txn_' + Date.now();
+        const txnDescription =
+          settledDebt > 0
+            ? `${description || `Top-up (+₹${topUpAmount})`} • ₹${settledDebt} adjusted toward earlier dues`
+            : description || `Simulated Student Top-up (+₹${topUpAmount})`;
+
         await supabase.from('transactions').insert([
           {
             id: txnId,
             user_id: userId,
             type: 'credit',
             amount: topUpAmount,
-            description: description || `Simulated Student Top-up (+₹${topUpAmount})`,
+            description: txnDescription,
             status: 'Completed',
             balance_after: newBal,
           },
@@ -145,7 +151,10 @@ export const Wallet = () => {
         return {
           success: true,
           balance: newBal,
-          message: `Successfully credited ₹${topUpAmount} to your JuiceTech wallet in Supabase!`,
+          message:
+            settledDebt > 0
+              ? `Credited ₹${topUpAmount} (₹${settledDebt} adjusted toward earlier dues). New balance: ₹${newBal}`
+              : `Successfully credited ₹${topUpAmount} to your JuiceTech wallet!`,
         };
       }
 
@@ -235,12 +244,26 @@ export const Wallet = () => {
                   </div>
 
                   <div>
-                    <span className="text-3xl sm:text-4xl font-black">
-                      ₹{walletData?.balance ?? user?.walletBalance ?? 0}
-                    </span>
-                    <span className="text-xs text-emerald-100 block mt-1">
-                      Ready for upcoming daily dispatches
-                    </span>
+                    {(() => {
+                      const rawBalance = Number(walletData?.balance ?? user?.walletBalance ?? 0);
+                      const hasDebt = rawBalance < 0;
+                      return (
+                        <>
+                          <span className="text-3xl sm:text-4xl font-black">
+                            ₹{hasDebt ? 0 : rawBalance}
+                          </span>
+                          {hasDebt ? (
+                            <span className="inline-block text-[11px] font-bold bg-rose-500/30 border border-rose-300/40 text-white px-2.5 py-1 rounded-lg mt-2">
+                              Pending Dues: ₹{Math.abs(rawBalance)} (auto-adjusted on next top-up)
+                            </span>
+                          ) : (
+                            <span className="text-xs text-emerald-100 block mt-1">
+                              Ready for upcoming daily dispatches
+                            </span>
+                          )}
+                        </>
+                      );
+                    })()}
                   </div>
 
                   <div className="pt-2 text-[10px] text-emerald-200 border-t border-white/20">

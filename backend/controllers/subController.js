@@ -29,7 +29,7 @@ const mapSupabaseSub = (row) => ({
  */
 export const createSubscription = async (req, res) => {
   try {
-    const { items, frequency, deliverySlot, startDate, monthlyTotal, planName } = req.body;
+    const { items, frequency, deliverySlot, startDate, monthlyTotal, planName, paymentMethod = 'wallet' } = req.body;
     const userId = req.user._id || req.user.id;
 
     if (!items || items.length === 0) {
@@ -108,17 +108,27 @@ export const createSubscription = async (req, res) => {
             },
           ]);
 
-          // Debit initial order from Supabase user wallet
+          // Debit initial order from Supabase user wallet (if paying by wallet)
           const { data: profile } = await supabase
             .from('profiles')
             .select('wallet_balance')
             .eq('id', userId)
             .maybeSingle();
 
-          const currentBal = Number(profile?.wallet_balance || 500);
-          const newBal = Math.max(0, currentBal - orderAmount);
+          const currentBal = Number(profile?.wallet_balance ?? 500);
+          const isWalletPayment = paymentMethod === 'wallet';
+          const newBal = isWalletPayment ? currentBal - orderAmount : currentBal;
 
-          await supabase.from('profiles').update({ wallet_balance: newBal }).eq('id', userId);
+          if (isWalletPayment) {
+            await supabase.from('profiles').update({ wallet_balance: newBal }).eq('id', userId);
+          }
+
+          const paymentLabel =
+            paymentMethod === 'upi'
+              ? 'Simulated UPI Payment'
+              : paymentMethod === 'card'
+              ? 'Simulated Card Payment'
+              : 'Wallet Debit';
 
           // Add transaction record
           await supabase.from('transactions').insert([
@@ -127,7 +137,7 @@ export const createSubscription = async (req, res) => {
               user_id: userId,
               type: 'debit',
               amount: orderAmount,
-              description: `Subscription dispatch activation: ${planName || 'Wellness Plan'}`,
+              description: `Subscription activation (${paymentLabel}): ${planName || 'Wellness Plan'}`,
               status: 'Completed',
               balance_after: newBal,
             },
@@ -137,6 +147,7 @@ export const createSubscription = async (req, res) => {
             success: true,
             message: 'Subscription created in Supabase database! Your fresh juices are scheduled.',
             data: mapSupabaseSub(createdSub),
+            walletBalance: newBal,
             source: 'supabase',
           });
         }

@@ -10,6 +10,9 @@ import {
   CheckCircle,
   Clock,
   ShieldCheck,
+  CreditCard,
+  Smartphone,
+  Wallet as WalletIcon,
 } from 'lucide-react';
 import api from '../services/api';
 import { supabase } from '../services/supabaseClient';
@@ -17,6 +20,7 @@ import { useAuth } from '../context/AuthContext';
 import { usePlanner } from '../context/PlannerContext';
 import Button from '../common/Button';
 import Alert from '../common/Alert';
+import Modal from '../common/Modal';
 import { plannerCheckoutSchema } from '../utils/validators';
 import { fallbackJuices } from '../data/fallbackJuices';
 
@@ -57,6 +61,11 @@ export const Planner = () => {
   const [paymentMethod, setPaymentMethod] = useState('wallet');
   const [formError, setFormError] = useState('');
   const [quickAddCategory, setQuickAddCategory] = useState('All');
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [pendingPayload, setPendingPayload] = useState(null);
+  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  const [upiId, setUpiId] = useState('student@upi');
+  const [cardNumber, setCardNumber] = useState('4242 •••• •••• 4242');
 
   // Fetch available juices for the quick-add selector tray
   const { data: allJuices = fallbackJuices } = useQuery({
@@ -116,8 +125,9 @@ export const Planner = () => {
           .eq('id', userId)
           .maybeSingle();
 
-        const currentBal = Number(profile?.wallet_balance ?? user?.walletBalance ?? 500);
-        const newBal = Math.max(0, currentBal - orderAmount);
+        const currentBal = Number(profile?.wallet_balance ?? user?.walletBalance ?? 0);
+        const isWalletPayment = payload.paymentMethod === 'wallet';
+        const newBal = isWalletPayment ? currentBal - orderAmount : currentBal;
 
         if (!profile) {
           await supabase.from('profiles').upsert([
@@ -130,7 +140,7 @@ export const Planner = () => {
               wallet_balance: newBal,
             },
           ]);
-        } else {
+        } else if (isWalletPayment) {
           await supabase.from('profiles').update({ wallet_balance: newBal }).eq('id', userId);
         }
 
@@ -192,13 +202,20 @@ export const Planner = () => {
 
         // Record initial ledger transaction in transactions table
         try {
+          const methodLabel =
+            payload.paymentMethod === 'upi'
+              ? `Simulated UPI (${upiId || 'student@upi'})`
+              : payload.paymentMethod === 'card'
+              ? 'Simulated Card Payment'
+              : 'Wallet Debit';
+
           await supabase.from('transactions').insert([
             {
               id: 'txn_' + Date.now(),
               user_id: userId,
               type: 'debit',
               amount: orderAmount,
-              description: `Subscription dispatch activation: ${payload.planName || 'Custom Plan'}`,
+              description: `Subscription activation (${methodLabel}): ${payload.planName || 'Custom Plan'}`,
               status: 'Completed',
               balance_after: newBal,
             },
@@ -269,7 +286,7 @@ export const Planner = () => {
       return;
     }
 
-    // Prepare API payload
+    // Prepare API payload and open Simulated Payment Checkout Modal
     const payload = {
       planName,
       items: items.map((i) => ({
@@ -285,9 +302,25 @@ export const Planner = () => {
       monthlyTotal: planSummary.finalMonthlyTotal,
       deliveryAddress,
       contactPhone,
+      paymentMethod,
     };
 
-    subscriptionMutation.mutate(payload);
+    setPendingPayload(payload);
+    setIsPaymentModalOpen(true);
+  };
+
+  const handleConfirmSimulatedPayment = (e) => {
+    e.preventDefault();
+    if (!pendingPayload) return;
+    setIsProcessingPayment(true);
+    setTimeout(() => {
+      setIsProcessingPayment(false);
+      setIsPaymentModalOpen(false);
+      subscriptionMutation.mutate({
+        ...pendingPayload,
+        paymentMethod,
+      });
+    }, 1000);
   };
 
   const filteredQuickJuices = allJuices.filter(
@@ -682,25 +715,52 @@ export const Planner = () => {
             </div>
 
             {/* Payment Source Selection */}
-            <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-100 space-y-2">
+            <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-100 space-y-2.5">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block">
-                Billing Method
+                Billing Method (Simulated)
               </span>
-              <div className="flex items-center justify-between text-xs">
+              <div className="space-y-2 text-xs">
+                <label className="flex items-center justify-between cursor-pointer font-medium text-slate-700">
+                  <span className="flex items-center gap-2">
+                    <input
+                      type="radio"
+                      name="payment"
+                      value="wallet"
+                      checked={paymentMethod === 'wallet'}
+                      onChange={() => setPaymentMethod('wallet')}
+                      className="text-brand-600 focus:ring-brand-500"
+                    />
+                    JuiceTech Wallet
+                  </span>
+                  <span className="text-[11px] font-bold text-emerald-700">
+                    ₹{Math.max(0, user?.walletBalance ?? 0)}
+                    {(user?.walletBalance ?? 0) < 0 && ` (Debt: ₹${Math.abs(user.walletBalance)})`}
+                  </span>
+                </label>
+
                 <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-700">
                   <input
                     type="radio"
                     name="payment"
-                    value="wallet"
-                    checked={paymentMethod === 'wallet'}
-                    onChange={() => setPaymentMethod('wallet')}
+                    value="upi"
+                    checked={paymentMethod === 'upi'}
+                    onChange={() => setPaymentMethod('upi')}
                     className="text-brand-600 focus:ring-brand-500"
                   />
-                  JuiceTech Academic Wallet
+                  UPI (GPay / PhonePe / Paytm)
                 </label>
-                <span className="text-xs font-bold text-emerald-700">
-                  Balance: ₹{user?.walletBalance ?? 500}
-                </span>
+
+                <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-700">
+                  <input
+                    type="radio"
+                    name="payment"
+                    value="card"
+                    checked={paymentMethod === 'card'}
+                    onChange={() => setPaymentMethod('card')}
+                    className="text-brand-600 focus:ring-brand-500"
+                  />
+                  Debit / Credit Card
+                </label>
               </div>
             </div>
 
@@ -729,6 +789,136 @@ export const Planner = () => {
           </div>
         </div>
       </div>
+
+      {/* Simulated Payment Gateway Modal */}
+      <Modal
+        isOpen={isPaymentModalOpen}
+        onClose={() => !isProcessingPayment && setIsPaymentModalOpen(false)}
+        title="JuiceTech Simulated Payment"
+      >
+        <form onSubmit={handleConfirmSimulatedPayment} className="space-y-4">
+          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+            <div>
+              <span className="text-[11px] text-slate-400 uppercase font-bold block">
+                First Delivery Activation
+              </span>
+              <p className="text-sm font-bold text-slate-900">{planName || 'Custom Wellness Box'}</p>
+              <span className="text-[11px] text-slate-500">
+                {frequency} • {deliverySlot}
+              </span>
+            </div>
+            <div className="text-right">
+              <span className="text-[11px] text-slate-400 block">Pay Now</span>
+              <span className="text-2xl font-black text-brand-700">₹{planSummary.dailyTotal}</span>
+            </div>
+          </div>
+
+          {/* Payment Method Tabs */}
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { id: 'upi', label: 'UPI', icon: Smartphone },
+              { id: 'card', label: 'Card', icon: CreditCard },
+              { id: 'wallet', label: 'Wallet', icon: WalletIcon },
+            ].map((m) => {
+              const Icon = m.icon;
+              const active = paymentMethod === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setPaymentMethod(m.id)}
+                  className={`p-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                    active
+                      ? 'border-brand-600 bg-brand-50 text-brand-700 ring-1 ring-brand-500'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  {m.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {paymentMethod === 'upi' && (
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                Simulated UPI ID
+              </label>
+              <input
+                type="text"
+                value={upiId}
+                onChange={(e) => setUpiId(e.target.value)}
+                placeholder="yourname@okaxis"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800"
+                required
+              />
+              <p className="text-[11px] text-slate-400">Demo mode: No real UPI app or money is charged.</p>
+            </div>
+          )}
+
+          {paymentMethod === 'card' && (
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                  Simulated Card Number
+                </label>
+                <input
+                  type="text"
+                  value={cardNumber}
+                  onChange={(e) => setCardNumber(e.target.value)}
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-slate-800"
+                  required
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  defaultValue="12/28"
+                  aria-label="Expiry"
+                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-slate-800"
+                />
+                <input
+                  type="password"
+                  defaultValue="123"
+                  aria-label="CVV"
+                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-slate-800"
+                />
+              </div>
+            </div>
+          )}
+
+          {paymentMethod === 'wallet' && (
+            <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs space-y-1">
+              <p className="font-semibold text-emerald-900">
+                Current Wallet Balance: ₹{user?.walletBalance ?? 0}
+              </p>
+              {(user?.walletBalance ?? 0) < planSummary.dailyTotal && (
+                <p className="text-[11px] text-amber-800">
+                  Shortfall of ₹{planSummary.dailyTotal - (user?.walletBalance ?? 0)} will be recorded as wallet dues and automatically adjusted on your next wallet top-up.
+                </p>
+              )}
+            </div>
+          )}
+
+          <div className="flex justify-end gap-3 pt-2 border-t border-slate-100">
+            <Button
+              variant="ghost"
+              disabled={isProcessingPayment}
+              onClick={() => setIsPaymentModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              isLoading={isProcessingPayment || subscriptionMutation.isPending}
+            >
+              {isProcessingPayment ? 'Processing Payment...' : `Pay ₹${planSummary.dailyTotal} & Activate`}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };

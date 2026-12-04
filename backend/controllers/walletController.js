@@ -143,12 +143,18 @@ export const addFunds = async (req, res) => {
           .eq('id', userId)
           .maybeSingle();
 
-        const currentBal = Number(profile?.wallet_balance || 500);
+        const currentBal = Number(profile?.wallet_balance ?? 0);
         const newBal = currentBal + creditAmount;
+        const settledDebt = currentBal < 0 ? Math.min(Math.abs(currentBal), creditAmount) : 0;
 
         await supabase.from('profiles').update({ wallet_balance: newBal }).eq('id', userId);
 
         const txnId = 'txn_' + Date.now();
+        const txnDescription =
+          settledDebt > 0
+            ? `${description || `Top-up (+₹${creditAmount})`} • ₹${settledDebt} adjusted toward earlier dues`
+            : description || `Simulated Student Top-up (+₹${creditAmount})`;
+
         const { data: newTxn, error: txnErr } = await supabase
           .from('transactions')
           .insert([
@@ -157,7 +163,7 @@ export const addFunds = async (req, res) => {
               user_id: userId,
               type: 'credit',
               amount: creditAmount,
-              description: description || `Simulated Student Top-up (+₹${creditAmount})`,
+              description: txnDescription,
               status: 'Completed',
               balance_after: newBal,
             },
@@ -168,7 +174,10 @@ export const addFunds = async (req, res) => {
         if (!txnErr && newTxn) {
           return res.status(201).json({
             success: true,
-            message: `Successfully credited ₹${creditAmount} to your JuiceTech wallet (Supabase)!`,
+            message:
+              settledDebt > 0
+                ? `Credited ₹${creditAmount} (₹${settledDebt} adjusted toward earlier dues). New balance: ₹${newBal}`
+                : `Successfully credited ₹${creditAmount} to your JuiceTech wallet!`,
             balance: newBal,
             transaction: mapSupabaseTransaction(newTxn),
             source: 'supabase',

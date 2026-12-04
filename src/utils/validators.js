@@ -32,7 +32,7 @@ export const plannerCheckoutSchema = z.object({
   startDate: z.string().min(1, { message: 'Please select your preferred start date' }),
   deliveryAddress: z.string().min(8, { message: 'Please provide full delivery address (e.g. Hostel/Block/Room)' }),
   contactPhone: z.string().min(10, { message: 'Contact phone must be at least 10 digits' }),
-  paymentMethod: z.enum(['wallet', 'cod']).default('wallet'),
+  paymentMethod: z.enum(['wallet', 'upi', 'card', 'cod']).default('wallet'),
 });
 
 export const juiceAdminSchema = z.object({
