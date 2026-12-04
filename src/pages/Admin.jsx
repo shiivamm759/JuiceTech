@@ -21,7 +21,6 @@ import {
   Star,
   Send,
   CheckCircle2,
-  X,
 } from 'lucide-react';
 import api from '../services/api';
 import { supabase } from '../services/supabaseClient';
@@ -452,11 +451,6 @@ export const Admin = () => {
         orderLabel: variables.orderLabel || variables.id,
         status: variables.status,
       });
-      setFeedback({ type: 'success', message: `Order updated to "${variables.status}"!` });
-      setTimeout(() => {
-        setOrderPopup(null);
-        setFeedback({ type: '', message: '' });
-      }, 3500);
     },
   });
 
@@ -1490,25 +1484,35 @@ export const Admin = () => {
         </Modal>
       </div>
 
-      {/* Floating Delivery Update Popup */}
+      {/* Centered Delivery Update Popup (Zero Layout Shift) */}
       {orderPopup && (
-        <div className="fixed bottom-6 right-6 z-50 bg-[#13381f] text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-emerald-700 flex items-center gap-3">
-          <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0" />
-          <div className="text-xs">
-            <p className="font-bold">Delivery Status Updated</p>
-            <p className="text-emerald-100">
-              Order <span className="font-mono font-bold">#{orderPopup.orderLabel}</span> is now{' '}
-              <span className="font-bold text-amber-300">{orderPopup.status}</span>.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setOrderPopup(null)}
-            className="p-1 text-emerald-200 hover:text-white rounded-lg"
-            aria-label="Close popup"
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-[2px] p-4"
+          onClick={() => setOrderPopup(null)}
+        >
+          <div
+            className="bg-white rounded-3xl border border-slate-100 shadow-2xl max-w-sm w-full p-6 text-center space-y-4"
+            onClick={(e) => e.stopPropagation()}
           >
-            <X className="w-4 h-4" />
-          </button>
+            <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-7 h-7" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-lg font-extrabold text-slate-900">Delivery Status Updated</h3>
+              <p className="text-xs text-slate-500">
+                Order <span className="font-mono font-bold text-slate-800">#{orderPopup.orderLabel}</span> has been updated to{' '}
+                <span className="font-bold text-emerald-700">{orderPopup.status}</span>.
+              </p>
+            </div>
+            <Button
+              variant="primary"
+              size="sm"
+              className="w-full"
+              onClick={() => setOrderPopup(null)}
+            >
+              OK
+            </Button>
+          </div>
         </div>
       )}
     </div>
