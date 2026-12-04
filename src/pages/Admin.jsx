@@ -64,7 +64,7 @@ export const Admin = () => {
 
   const handleLogout = () => {
     logout();
-    navigate('/login', { replace: true });
+    navigate('/admin/login', { replace: true });
   };
 
   // 1. Fetch Juices with Supabase Fallback

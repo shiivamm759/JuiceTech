@@ -20,7 +20,7 @@ export const Login = () => {
   const [serverError, setServerError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const { login, isAuthenticated, isAdmin } = useAuth();
+  const { login, logout, isAuthenticated, isAdmin } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -53,14 +53,14 @@ export const Login = () => {
     try {
       const res = await login(email, password);
       if (res.success) {
-        const loggedInRole = res.user?.role;
-        if (loggedInRole === 'admin') {
-          navigate('/admin', { replace: true });
-        } else {
-          const customerTarget =
-            requestedFrom && requestedFrom !== '/admin' ? requestedFrom : '/dashboard';
-          navigate(customerTarget, { replace: true });
+        if (res.user?.role === 'admin') {
+          logout();
+          setServerError('Admin accounts must sign in through the dedicated Admin Login page.');
+          return;
         }
+        const customerTarget =
+          requestedFrom && !requestedFrom.startsWith('/admin') ? requestedFrom : '/dashboard';
+        navigate(customerTarget, { replace: true });
       } else {
         setServerError(res.message || 'Invalid credentials.');
       }
@@ -88,7 +88,7 @@ export const Login = () => {
             <Sparkles className="w-6 h-6" />
           </div>
           <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-            Welcome Back to JuiceTech
+            Customer Login
           </h2>
           <p className="text-xs text-slate-500">
             Log in to manage your daily juice subscriptions & digital wallet
@@ -97,29 +97,18 @@ export const Login = () => {
 
         {serverError && <Alert type="error" message={serverError} />}
 
-        {/* Demo Fast-Login Buttons for Examiners & Viva */}
-        <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              ⚡ Demo Quick-Fill
-            </span>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => fillCredentials('student@juicetech.com', 'student123')}
-              className="px-3 py-1.5 bg-white hover:bg-emerald-50 border border-slate-200 rounded-xl text-[11px] font-semibold text-slate-700 hover:text-emerald-700 hover:border-emerald-300 transition-colors text-center"
-            >
-              Demo Student
-            </button>
-            <button
-              type="button"
-              onClick={() => fillCredentials('admin@juicetech.com', 'admin123')}
-              className="px-3 py-1.5 bg-white hover:bg-amber-50 border border-slate-200 rounded-xl text-[11px] font-semibold text-slate-700 hover:text-amber-700 hover:border-amber-300 transition-colors text-center"
-            >
-              Demo Admin
-            </button>
-          </div>
+        {/* Demo Fast-Login Button for Customer */}
+        <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-between">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            ⚡ Demo Customer
+          </span>
+          <button
+            type="button"
+            onClick={() => fillCredentials('student@juicetech.com', 'student123')}
+            className="px-3 py-1.5 bg-white hover:bg-emerald-50 border border-slate-200 rounded-xl text-[11px] font-semibold text-slate-700 hover:text-emerald-700 hover:border-emerald-300 transition-colors"
+          >
+            Fill Student Credentials
+          </button>
         </div>
 
         {/* Controlled Form */}
@@ -176,12 +165,20 @@ export const Login = () => {
           </Button>
         </form>
 
-        {/* Footer Link */}
-        <div className="text-center text-xs text-slate-500 pt-2 border-t border-slate-100">
-          Don't have an account yet?{' '}
-          <Link to="/register" className="font-bold text-brand-600 hover:underline">
-            Register as Customer
-          </Link>
+        {/* Footer Links */}
+        <div className="text-center text-xs text-slate-500 pt-2 border-t border-slate-100 space-y-2">
+          <p>
+            Don't have an account yet?{' '}
+            <Link to="/register" className="font-bold text-brand-600 hover:underline">
+              Register as Customer
+            </Link>
+          </p>
+          <p>
+            Administrator?{' '}
+            <Link to="/admin/login" className="font-bold text-amber-700 hover:underline">
+              Go to Admin Login →
+            </Link>
+          </p>
         </div>
       </div>
     </div>

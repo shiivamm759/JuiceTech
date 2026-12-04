@@ -20,8 +20,8 @@ export const ProtectedRoute = ({ children, adminOnly = false, customerOnly = fal
   }
 
   if (!isAuthenticated) {
-    // Redirect to login page and preserve intended destination
-    return <Navigate to="/login" state={{ from: location }} replace />;
+    // Redirect to role-appropriate login page and preserve intended destination
+    return <Navigate to={adminOnly ? '/admin/login' : '/login'} state={{ from: location }} replace />;
   }
 
   if (adminOnly && !isAdmin) {

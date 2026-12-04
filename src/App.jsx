@@ -16,6 +16,7 @@ import Subscriptions from './pages/Subscriptions';
 import Orders from './pages/Orders';
 import Wallet from './pages/Wallet';
 import Admin from './pages/Admin';
+import AdminLogin from './pages/AdminLogin';
 import ReduxDemo from './pages/ReduxDemo';
 import Button from './components/common/Button';
 
@@ -100,7 +101,8 @@ export function App() {
             }
           />
 
-          {/* Protected Admin Routes */}
+          {/* Admin Login & Protected Admin Routes */}
+          <Route path="/admin/login" element={<AdminLogin />} />
           <Route
             path="/admin"
             element={
