@@ -347,3 +347,42 @@ export const replyToFeedback = async (req, res) => {
     res.status(500).json({ success: false, message: 'Failed to save feedback response.' });
   }
 };
+
+/**
+ * Public: Get customer feedback for Homepage testimonials slider
+ */
+export const getPublicFeedback = async (req, res) => {
+  try {
+    if (isSupabaseReady()) {
+      try {
+        const { data, error } = await supabase
+          .from('feedback')
+          .select('id, rating, category, comment, created_at, profiles(name)')
+          .order('created_at', { ascending: false })
+          .limit(20);
+
+        if (!error && data) {
+          const formatted = data.map((row) => ({
+            id: row.id,
+            name: row.profiles?.name || 'JuiceTech Customer',
+            role: row.category || 'Verified Subscriber',
+            rating: Number(row.rating) || 5,
+            comment: row.comment,
+          }));
+          return res.json({ success: true, data: formatted });
+        }
+      } catch {}
+    }
+
+    const formattedMock = mockFeedback.map((f) => ({
+      id: f.id || f._id,
+      name: typeof f.user === 'object' ? f.user?.name : 'JuiceTech Customer',
+      role: f.category || 'Verified Subscriber',
+      rating: Number(f.rating) || 5,
+      comment: f.comment,
+    }));
+    res.json({ success: true, data: formattedMock });
+  } catch {
+    res.status(500).json({ success: false, message: 'Failed to fetch public feedback.' });
+  }
+};

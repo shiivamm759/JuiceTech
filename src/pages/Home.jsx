@@ -15,6 +15,7 @@ import {
   Award,
 } from 'lucide-react';
 import api from '../services/api';
+import { supabase } from '../services/supabaseClient';
 import JuiceCard from '../components/products/JuiceCard';
 import Button from '../common/Button';
 import LoadingSpinner from '../common/LoadingSpinner';
@@ -41,6 +42,81 @@ export const Home = () => {
   });
 
   const featuredJuices = data?.filter((j) => j.isFeatured) || data?.slice(0, 4) || [];
+
+  // Fetch customer feedback for the sliding testimonials section
+  const { data: liveFeedback = [] } = useQuery({
+    queryKey: ['public-feedback'],
+    queryFn: async () => {
+      try {
+        const res = await api.get('/helpdesk/feedback/public');
+        if (res.data?.success && Array.isArray(res.data.data)) {
+          return res.data.data;
+        }
+      } catch {}
+
+      if (supabase) {
+        try {
+          const { data: rows, error } = await supabase
+            .from('feedback')
+            .select('id, rating, category, comment, created_at, profiles(name)')
+            .order('created_at', { ascending: false })
+            .limit(20);
+
+          if (!error && rows) {
+            return rows.map((row) => ({
+              id: row.id,
+              name: row.profiles?.name || 'JuiceTech Customer',
+              role: row.category || 'Verified Subscriber',
+              rating: Number(row.rating) || 5,
+              comment: row.comment,
+            }));
+          }
+        } catch {}
+      }
+
+      try {
+        const local = JSON.parse(localStorage.getItem('juicetech_helpdesk_feedback') || '[]');
+        return local.map((f) => ({
+          id: f.id || f._id,
+          name: typeof f.user === 'object' ? f.user?.name : 'JuiceTech Customer',
+          role: f.category || 'Verified Subscriber',
+          rating: Number(f.rating) || 5,
+          comment: f.comment,
+        }));
+      } catch {
+        return [];
+      }
+    },
+  });
+
+  const defaultReviews = [
+    {
+      id: 'rev_default_1',
+      name: 'Aarav Mehta',
+      role: 'B.Tech CSE Student, LPU',
+      comment:
+        'The Green Detox Booster arrives at 6:30 AM right outside my hostel room. It has completely replaced coffee and my energy stays high through lab sessions.',
+      rating: 5,
+    },
+    {
+      id: 'rev_default_2',
+      name: 'Priya Sharma',
+      role: 'University Marathon Runner',
+      comment:
+        'Beetroot Stamina Vitality gives me an incredible natural stamina boost before morning track workouts. Clean ingredients, no added sugar!',
+      rating: 5,
+    },
+    {
+      id: 'rev_default_3',
+      name: 'Dr. Rajesh Nair',
+      role: 'Faculty Member',
+      comment:
+        'Subscribing to the Citrus Immunity Glow has been a game-changer for the season. The glass bottle recycling initiative is also commendable.',
+      rating: 5,
+    },
+  ];
+
+  const allReviews = [...liveFeedback, ...defaultReviews];
 
   return (
     <div className="space-y-24 pb-20">
@@ -270,45 +346,40 @@ export const Home = () => {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {[
-              {
-                name: 'Aarav Mehta',
-                role: 'B.Tech CSE Student, LPU',
-                comment: 'The Green Detox Booster arrives at 6:30 AM right outside my hostel room. It has completely replaced coffee and my energy stays high through lab sessions.',
-                rating: 5,
-              },
-              {
-                name: 'Priya Sharma',
-                role: 'University Marathon Runner',
-                comment: 'Beetroot Stamina Vitality gives me an incredible natural stamina boost before morning track workouts. Clean ingredients, no added sugar!',
-                rating: 5,
-              },
-              {
-                name: 'Dr. Rajesh Nair',
-                role: 'Faculty Member',
-                comment: 'Subscribing to the Citrus Immunity Glow has been a game-changer for the season. The glass bottle recycling initiative is also commendable.',
-                rating: 5,
-              },
-            ].map((review, i) => (
-              <div
-                key={i}
-                className="group bg-white p-6 rounded-2xl border border-slate-100 shadow-xs space-y-3 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-lg hover:border-brand-200"
-              >
-                <div className="flex items-center gap-1 text-amber-400">
-                  {[...Array(review.rating)].map((_, s) => (
-                    <Star key={s} className="w-4 h-4 fill-amber-400 transition-transform duration-300 group-hover:scale-110" />
-                  ))}
+          <div className="relative overflow-hidden py-2">
+            {/* Soft edge fade gradients */}
+            <div className="pointer-events-none absolute inset-y-0 left-0 w-8 sm:w-16 bg-gradient-to-r from-slate-50 to-transparent z-10" />
+            <div className="pointer-events-none absolute inset-y-0 right-0 w-8 sm:w-16 bg-gradient-to-l from-slate-50 to-transparent z-10" />
+
+            {/* Continuous Horizontal Sliding Testimonials (pauses on hover) */}
+            <div className="animate-slide-horizontal gap-6">
+              {[...allReviews, ...allReviews].map((review, i) => (
+                <div
+                  key={`${review.id || review.name}-${i}`}
+                  className="group w-[300px] sm:w-[350px] flex-shrink-0 bg-white p-6 rounded-2xl border border-slate-100 shadow-xs space-y-3 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-lg hover:border-brand-200 flex flex-col justify-between"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-1 text-amber-400">
+                      {[...Array(review.rating || 5)].map((_, s) => (
+                        <Star
+                          key={s}
+                          className="w-4 h-4 fill-amber-400 transition-transform duration-300 group-hover:scale-110"
+                        />
+                      ))}
+                    </div>
+                    <p className="text-xs text-slate-600 italic leading-relaxed group-hover:text-slate-700 transition-colors">
+                      "{review.comment}"
+                    </p>
+                  </div>
+                  <div className="pt-2 border-t border-slate-50 group-hover:border-brand-100 transition-colors">
+                    <h4 className="text-xs font-bold text-slate-800 group-hover:text-brand-700 transition-colors">
+                      {review.name}
+                    </h4>
+                    <span className="text-[11px] text-slate-400">{review.role}</span>
+                  </div>
                 </div>
-                <p className="text-xs text-slate-600 italic leading-relaxed group-hover:text-slate-700 transition-colors">
-                  "{review.comment}"
-                </p>
-                <div className="pt-2 border-t border-slate-50 group-hover:border-brand-100 transition-colors">
-                  <h4 className="text-xs font-bold text-slate-800 group-hover:text-brand-700 transition-colors">{review.name}</h4>
-                  <span className="text-[11px] text-slate-400">{review.role}</span>
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
       </section>

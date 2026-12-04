@@ -255,6 +255,7 @@ export const Helpdesk = () => {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['helpdesk', 'feedback'] });
+      queryClient.invalidateQueries({ queryKey: ['public-feedback'] });
       setComment('');
       setRating(5);
       showToast('success', data.message || 'Feedback submitted!');

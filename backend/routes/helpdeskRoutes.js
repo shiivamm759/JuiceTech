@@ -8,10 +8,14 @@ import {
   getMyFeedback,
   getAllFeedback,
   replyToFeedback,
+  getPublicFeedback,
 } from '../controllers/helpdeskController.js';
 import { protect, adminOnly } from '../middleware/auth.js';
 
 const router = express.Router();
+
+// Public feedback for Homepage testimonials
+router.get('/feedback/public', getPublicFeedback);
 
 // Customer endpoints
 router.post('/tickets', protect, createTicket);
