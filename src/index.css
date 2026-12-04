@@ -61,8 +61,18 @@ html.dark header.bg-white\/90 {
   border-color: #1e293b !important;
 }
 
-html.dark .bg-white {
+html.dark .bg-white,
+html.dark .bg-white\/80,
+html.dark .bg-white\/90 {
   background-color: #111827 !important;
+}
+
+html.dark .from-\[\#faf9f5\] {
+  --tw-gradient-from: #0b1120 var(--tw-gradient-from-position) !important;
+}
+
+html.dark .from-slate-50 {
+  --tw-gradient-from: #1e293b var(--tw-gradient-from-position) !important;
 }
 
 html.dark .bg-slate-50,
