@@ -146,6 +146,21 @@ html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
   border-color: #1e293b !important;
 }
 
+/* Preserve visible border & glow hover effects in dark mode */
+html.dark .hover\:border-brand-200:hover,
+html.dark .hover\:border-emerald-200:hover {
+  border-color: #10b981 !important;
+}
+
+html.dark .hover\:border-amber-200:hover {
+  border-color: #f59e0b !important;
+}
+
+html.dark .hover\:shadow-lg:hover,
+html.dark .hover\:shadow-md:hover {
+  box-shadow: 0 10px 25px -5px rgba(16, 185, 129, 0.2), 0 4px 10px -4px rgba(0, 0, 0, 0.5) !important;
+}
+
 html.dark input,
 html.dark select,
 html.dark textarea {
