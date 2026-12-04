@@ -536,12 +536,12 @@ export const Planner = () => {
                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
                   Preferred Delivery Slot
                 </label>
-                <div className="relative">
-                  <Clock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <div className="flex items-center gap-2.5 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus-within:ring-2 focus-within:ring-brand-500">
+                  <Clock className="w-4 h-4 text-slate-400 flex-shrink-0" />
                   <select
                     value={deliverySlot}
                     onChange={(e) => setDeliverySlot(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    className="w-full bg-transparent text-xs font-semibold text-slate-800 focus:outline-none"
                   >
                     <option value="6:00 AM - 8:00 AM">6:00 AM - 8:00 AM (Recommended Early Dawn)</option>
                     <option value="8:00 AM - 10:00 AM">8:00 AM - 10:00 AM (Breakfast Slot)</option>
