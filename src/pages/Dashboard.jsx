@@ -180,47 +180,73 @@ export const Dashboard = () => {
             <>
               {/* Stat Cards Grid */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <Card padding="sm" className="space-y-2">
-                  <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold">
-                    <ShoppingBag className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <span className="text-xs text-slate-400 font-medium">Active Plans</span>
-                    <h3 className="text-2xl font-black text-slate-900">{activeSubscriptions.length}</h3>
-                  </div>
-                </Card>
+                <Link to="/subscriptions" className="group block">
+                  <Card
+                    padding="sm"
+                    className="space-y-2 h-full transition-all duration-300 hover:-translate-y-1.5 hover:shadow-lg hover:border-brand-200 cursor-pointer"
+                  >
+                    <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold transition-transform duration-300 group-hover:scale-110">
+                      <ShoppingBag className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <span className="text-xs text-slate-400 font-medium">Active Plans</span>
+                      <h3 className="text-2xl font-black text-slate-900 group-hover:text-brand-700 transition-colors">
+                        {activeSubscriptions.length}
+                      </h3>
+                    </div>
+                  </Card>
+                </Link>
 
-                <Card padding="sm" className="space-y-2">
-                  <div className="w-9 h-9 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center font-bold">
-                    <Truck className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <span className="text-xs text-slate-400 font-medium">Upcoming Drops</span>
-                    <h3 className="text-2xl font-black text-slate-900">{upcomingDeliveries.length}</h3>
-                  </div>
-                </Card>
+                <Link to="/orders" className="group block">
+                  <Card
+                    padding="sm"
+                    className="space-y-2 h-full transition-all duration-300 hover:-translate-y-1.5 hover:shadow-lg hover:border-brand-200 cursor-pointer"
+                  >
+                    <div className="w-9 h-9 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center font-bold transition-transform duration-300 group-hover:scale-110">
+                      <Truck className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <span className="text-xs text-slate-400 font-medium">Upcoming Drops</span>
+                      <h3 className="text-2xl font-black text-slate-900 group-hover:text-brand-700 transition-colors">
+                        {upcomingDeliveries.length}
+                      </h3>
+                    </div>
+                  </Card>
+                </Link>
 
-                <Card padding="sm" className="space-y-2">
-                  <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center font-bold">
-                    <Clock className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <span className="text-xs text-slate-400 font-medium">Total Delivered</span>
-                    <h3 className="text-2xl font-black text-slate-900">{orders.length}</h3>
-                  </div>
-                </Card>
+                <Link to="/orders" className="group block">
+                  <Card
+                    padding="sm"
+                    className="space-y-2 h-full transition-all duration-300 hover:-translate-y-1.5 hover:shadow-lg hover:border-brand-200 cursor-pointer"
+                  >
+                    <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center font-bold transition-transform duration-300 group-hover:scale-110">
+                      <Clock className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <span className="text-xs text-slate-400 font-medium">Total Delivered</span>
+                      <h3 className="text-2xl font-black text-slate-900 group-hover:text-brand-700 transition-colors">
+                        {orders.length}
+                      </h3>
+                    </div>
+                  </Card>
+                </Link>
 
-                <Card padding="sm" className="space-y-2">
-                  <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center font-bold">
-                    <Wallet className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <span className="text-xs text-slate-400 font-medium">Wallet Balance</span>
-                    <h3 className="text-2xl font-black text-slate-900">
-                      ₹{walletData?.balance ?? user?.walletBalance ?? 0}
-                    </h3>
-                  </div>
-                </Card>
+                <Link to="/wallet" className="group block">
+                  <Card
+                    padding="sm"
+                    className="space-y-2 h-full transition-all duration-300 hover:-translate-y-1.5 hover:shadow-lg hover:border-amber-200 cursor-pointer"
+                  >
+                    <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center font-bold transition-transform duration-300 group-hover:scale-110">
+                      <Wallet className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <span className="text-xs text-slate-400 font-medium">Wallet Balance</span>
+                      <h3 className="text-2xl font-black text-slate-900 group-hover:text-brand-700 transition-colors">
+                        ₹{walletData?.balance ?? user?.walletBalance ?? 0}
+                      </h3>
+                    </div>
+                  </Card>
+                </Link>
               </div>
 
               {/* ACTIVE SUBSCRIPTION OVERVIEW */}
