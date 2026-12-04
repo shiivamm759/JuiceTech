@@ -30,6 +30,7 @@ import Modal from '../common/Modal';
 import Input from '../common/Input';
 import Alert from '../common/Alert';
 import LoadingSpinner from '../common/LoadingSpinner';
+import { parseReplyHistory, appendReplyHistory } from '../utils/helpdeskHistory';
 
 /**
  * UNIT II, IV & V: ADMIN CONTROL CENTER
@@ -325,8 +326,9 @@ export const Admin = () => {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['helpdesk', 'tickets'] });
+      setTicketReplies((prev) => ({ ...prev, [variables.id]: '' }));
       setRepliedTicketId(variables.id);
-      setFeedback({ type: 'success', message: 'Reply sent to customer!' });
+      setFeedback({ type: 'success', message: 'Reply added to ticket history!' });
       setTimeout(() => {
         setRepliedTicketId(null);
         setFeedback({ type: '', message: '' });
@@ -1217,7 +1219,8 @@ export const Admin = () => {
                     const tId = tkt._id || tkt.id;
                     const customerName = typeof tkt.user === 'object' ? tkt.user?.name : tkt.user;
                     const customerEmail = typeof tkt.user === 'object' ? tkt.user?.email : '';
-                    const replyText = ticketReplies[tId] ?? tkt.adminReply ?? '';
+                    const replyHistory = parseReplyHistory(tkt.adminReply, tkt.repliedAt);
+                    const replyText = ticketReplies[tId] ?? '';
                     const statusDraft =
                       ticketStatusDrafts[tId] ?? (tkt.status === 'Open' ? 'Replied' : tkt.status);
 
@@ -1257,9 +1260,38 @@ export const Admin = () => {
                           </div>
                         </div>
 
-                        <p className="text-xs text-slate-700 bg-white p-3.5 rounded-xl border border-slate-100 leading-relaxed">
-                          {tkt.message}
-                        </p>
+                        {/* Customer Request */}
+                        <div className="bg-white p-3.5 rounded-xl border border-slate-100 space-y-1">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                            Customer Request
+                          </span>
+                          <p className="text-xs text-slate-700 leading-relaxed">{tkt.message}</p>
+                        </div>
+
+                        {/* Admin Reply History Timeline */}
+                        {replyHistory.length > 0 && (
+                          <div className="space-y-2 pl-3 border-l-2 border-emerald-300">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 block">
+                              Reply History ({replyHistory.length})
+                            </span>
+                            {replyHistory.map((entry, idx) => (
+                              <div
+                                key={idx}
+                                className="p-3 rounded-xl bg-emerald-50/80 border border-emerald-100 space-y-0.5"
+                              >
+                                <div className="flex items-center justify-between text-[10px] text-emerald-700 font-semibold">
+                                  <span>Admin Reply #{idx + 1} ({entry.status || tkt.status})</span>
+                                  {entry.timestamp && (
+                                    <span className="text-emerald-600/80">
+                                      {new Date(entry.timestamp).toLocaleString()}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-xs text-emerald-950 leading-relaxed">{entry.reply}</p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
 
                         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
                           <input
@@ -1268,7 +1300,11 @@ export const Admin = () => {
                             onChange={(e) =>
                               setTicketReplies((prev) => ({ ...prev, [tId]: e.target.value }))
                             }
-                            placeholder="Write admin reply to customer..."
+                            placeholder={
+                              replyHistory.length > 0
+                                ? 'Send a follow-up reply...'
+                                : 'Write admin reply to customer...'
+                            }
                             className="flex-1 px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600"
                           />
                           <select
@@ -1286,9 +1322,15 @@ export const Admin = () => {
                             type="button"
                             onClick={() => {
                               if (!replyText.trim()) return;
+                              const serializedReply = appendReplyHistory(
+                                tkt.adminReply,
+                                tkt.repliedAt,
+                                replyText,
+                                statusDraft
+                              );
                               replyTicketMutation.mutate({
                                 id: tId,
-                                adminReply: replyText.trim(),
+                                adminReply: serializedReply,
                                 status: statusDraft,
                               });
                             }}
@@ -1301,7 +1343,7 @@ export const Admin = () => {
                         </div>
                         {repliedTicketId === tId && (
                           <p className="text-[11px] font-semibold text-emerald-700">
-                            ✓ Reply saved and status updated to {statusDraft}.
+                            ✓ Reply saved to history and status updated to {statusDraft}.
                           </p>
                         )}
                       </div>

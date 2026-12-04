@@ -18,6 +18,7 @@ import Button from '../common/Button';
 import Badge from '../common/Badge';
 import Alert from '../common/Alert';
 import LoadingSpinner from '../common/LoadingSpinner';
+import { parseReplyHistory } from '../utils/helpdeskHistory';
 
 const LOCAL_TICKETS_KEY = 'juicetech_helpdesk_tickets';
 const LOCAL_FEEDBACK_KEY = 'juicetech_helpdesk_feedback';
@@ -427,7 +428,9 @@ export const Helpdesk = () => {
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {tickets.map((t) => (
+                    {tickets.map((t) => {
+                      const replyHistory = parseReplyHistory(t.adminReply, t.repliedAt);
+                      return (
                       <div
                         key={t._id || t.id}
                         className="p-5 rounded-2xl bg-slate-50/70 border border-slate-100 space-y-3"
@@ -457,16 +460,36 @@ export const Helpdesk = () => {
                           </div>
                         </div>
 
-                        <p className="text-xs text-slate-700 leading-relaxed bg-white p-3.5 rounded-xl border border-slate-100">
-                          {t.message}
-                        </p>
+                        <div className="bg-white p-3.5 rounded-xl border border-slate-100 space-y-1">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                            Your Request
+                          </span>
+                          <p className="text-xs text-slate-700 leading-relaxed">{t.message}</p>
+                        </div>
 
-                        {t.adminReply ? (
-                          <div className="p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-200 space-y-1">
-                            <span className="text-[11px] font-bold text-emerald-800 flex items-center gap-1.5">
-                              <ShieldCheck className="w-3.5 h-3.5" /> Admin Reply
+                        {replyHistory.length > 0 ? (
+                          <div className="space-y-2 pl-3 border-l-2 border-emerald-300">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 block">
+                              Admin Reply History ({replyHistory.length})
                             </span>
-                            <p className="text-xs text-emerald-950 leading-relaxed">{t.adminReply}</p>
+                            {replyHistory.map((entry, idx) => (
+                              <div
+                                key={idx}
+                                className="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 space-y-1"
+                              >
+                                <div className="flex items-center justify-between text-[10px] font-bold text-emerald-800">
+                                  <span className="flex items-center gap-1">
+                                    <ShieldCheck className="w-3.5 h-3.5" /> Admin Reply #{idx + 1}
+                                  </span>
+                                  {entry.timestamp && (
+                                    <span className="font-normal text-emerald-700">
+                                      {new Date(entry.timestamp).toLocaleString()}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-xs text-emerald-950 leading-relaxed">{entry.reply}</p>
+                              </div>
+                            ))}
                           </div>
                         ) : (
                           <p className="text-[11px] text-slate-400 italic">
@@ -474,7 +497,8 @@ export const Helpdesk = () => {
                           </p>
                         )}
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
