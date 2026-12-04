@@ -67,8 +67,36 @@ html.dark .bg-white {
 
 html.dark .bg-slate-50,
 html.dark .bg-slate-50\/70,
-html.dark .bg-slate-50\/80 {
+html.dark .bg-slate-50\/80,
+html.dark .bg-slate-50\/50,
+html.dark .bg-slate-100 {
   background-color: #1e293b !important;
+}
+
+/* Fix hover states in dark mode so hovered rows & buttons stay dark and readable */
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-50\/70:hover,
+html.dark .hover\:bg-slate-50\/60:hover,
+html.dark .hover\:bg-slate-50\/50:hover,
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-brand-50:hover,
+html.dark .hover\:bg-brand-50\/60:hover,
+html.dark .hover\:bg-amber-50:hover {
+  background-color: #1e293b !important;
+}
+
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/80,
+html.dark .bg-brand-50,
+html.dark .bg-brand-50\/40,
+html.dark .bg-brand-50\/50 {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/80,
+html.dark .bg-amber-50\/60 {
+  background-color: rgba(245, 158, 11, 0.14) !important;
 }
 
 html.dark .text-slate-900 {
@@ -83,12 +111,28 @@ html.dark .text-slate-700 {
   color: #cbd5e1 !important;
 }
 
-html.dark .text-slate-600 {
+html.dark .text-slate-600,
+html.dark .text-slate-500 {
   color: #94a3b8 !important;
 }
 
+html.dark .text-brand-700,
+html.dark .text-emerald-700,
+html.dark .text-emerald-800,
+html.dark .text-emerald-950,
+html.dark .text-emerald-900 {
+  color: #6ee7b7 !important;
+}
+
+html.dark .text-amber-800,
+html.dark .text-amber-900 {
+  color: #fcd34d !important;
+}
+
 html.dark .border-slate-100,
-html.dark .border-slate-200 {
+html.dark .border-slate-200,
+html.dark .divide-slate-50 > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
   border-color: #1e293b !important;
 }
 
