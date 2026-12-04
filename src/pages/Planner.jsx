@@ -920,9 +920,21 @@ export const Planner = () => {
                 Current Wallet Balance: ₹{user?.walletBalance ?? 0}
               </p>
               {(user?.walletBalance ?? 0) < planSummary.dailyTotal && (
-                <p className="text-[11px] text-rose-700 font-medium">
-                  Insufficient funds (short by ₹{planSummary.dailyTotal - (user?.walletBalance ?? 0)}). Please add money to your wallet or switch to UPI / Card above.
-                </p>
+                <div className="space-y-2 pt-1">
+                  <p className="text-[11px] text-rose-700 font-semibold">
+                    Insufficient Funds (short by ₹{planSummary.dailyTotal - (user?.walletBalance ?? 0)}). You cannot complete this payment via Wallet until you add money.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsPaymentModalOpen(false);
+                      navigate('/wallet');
+                    }}
+                    className="text-xs font-bold text-rose-700 underline hover:text-rose-900"
+                  >
+                    + Add Money in Digital Wallet →
+                  </button>
+                </div>
               )}
             </div>
           )}
@@ -938,9 +950,14 @@ export const Planner = () => {
             <Button
               type="submit"
               variant="primary"
+              disabled={paymentMethod === 'wallet' && (user?.walletBalance ?? 0) < planSummary.dailyTotal}
               isLoading={isProcessingPayment || subscriptionMutation.isPending}
             >
-              {isProcessingPayment ? 'Processing Payment...' : `Pay ₹${planSummary.dailyTotal} & Activate`}
+              {isProcessingPayment
+                ? 'Processing Payment...'
+                : paymentMethod === 'wallet' && (user?.walletBalance ?? 0) < planSummary.dailyTotal
+                ? 'Insufficient Funds'
+                : `Pay ₹${planSummary.dailyTotal} & Activate`}
             </Button>
           </div>
         </form>
