@@ -133,6 +133,16 @@ export const Dashboard = () => {
 
   const isLoading = subsLoading || ordersLoading || walletLoading;
 
+  const currentHour = new Date().getHours();
+  const greeting =
+    currentHour >= 5 && currentHour < 12
+      ? 'Good Morning'
+      : currentHour >= 12 && currentHour < 17
+      ? 'Good Afternoon'
+      : currentHour >= 17 && currentHour < 22
+      ? 'Good Evening'
+      : 'Good Night';
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
       <div className="flex flex-col md:flex-row gap-8 items-start">
@@ -148,7 +158,7 @@ export const Dashboard = () => {
                 <Sparkles className="w-3.5 h-3.5" /> Subscriber Dashboard
               </span>
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-                Good Morning, {user?.name || 'Subscriber'}!
+                {greeting}, {user?.name || 'Subscriber'}!
               </h1>
               <p className="text-xs sm:text-sm text-emerald-100 max-w-lg">
                 Your cold-pressed juices are extracted fresh and delivered each morning according to your active schedule.
