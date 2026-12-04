@@ -295,7 +295,7 @@ export const Wallet = () => {
                       <h3 className="text-2xl font-black text-rose-700">
                         -₹{walletData?.totalDebits ?? 0}
                       </h3>
-                      <p className="text-[11px] text-slate-400">Juice plan dispatches</p>
+                      <p className="text-[11px] text-slate-400">Lifetime juice plan spending</p>
                     </div>
                   </Card>
                 </div>
