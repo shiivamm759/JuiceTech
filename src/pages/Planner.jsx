@@ -1,19 +1,15 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  CalendarCheck,
   Plus,
   Minus,
   Trash2,
   Sparkles,
   ShoppingBag,
   CheckCircle,
-  Truck,
   Clock,
-  ArrowRight,
   ShieldCheck,
-  HelpCircle,
 } from 'lucide-react';
 import api from '../services/api';
 import { supabase } from '../services/supabaseClient';

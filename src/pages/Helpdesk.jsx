@@ -5,7 +5,6 @@ import {
   MessageSquare,
   Star,
   Send,
-  CheckCircle2,
   Clock,
   ShieldCheck,
   Sparkles,
@@ -13,6 +12,7 @@ import {
 import api from '../services/api';
 import { supabase } from '../services/supabaseClient';
 import { useAuth } from '../context/AuthContext';
+import { mapTicketRow, mapFeedbackRow } from '../utils/supabaseMappers';
 import Sidebar from '../components/layout/Sidebar';
 import Button from '../common/Button';
 import Badge from '../common/Badge';
@@ -85,18 +85,7 @@ export const Helpdesk = () => {
             .order('created_at', { ascending: false });
 
           if (!error && data) {
-            return data.map((row) => ({
-              _id: row.id,
-              id: row.id,
-              userId: row.user_id,
-              subject: row.subject,
-              category: row.category,
-              message: row.message,
-              status: row.status,
-              adminReply: row.admin_reply || '',
-              repliedAt: row.replied_at,
-              createdAt: row.created_at,
-            }));
+            return data.map(mapTicketRow);
           }
         } catch {}
       }
@@ -126,16 +115,7 @@ export const Helpdesk = () => {
             .order('created_at', { ascending: false });
 
           if (!error && data) {
-            return data.map((row) => ({
-              _id: row.id,
-              id: row.id,
-              userId: row.user_id,
-              rating: Number(row.rating),
-              category: row.category,
-              comment: row.comment,
-              adminNote: row.admin_note || '',
-              createdAt: row.created_at,
-            }));
+            return data.map(mapFeedbackRow);
           }
         } catch {}
       }

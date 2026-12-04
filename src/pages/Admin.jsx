@@ -32,6 +32,13 @@ import Alert from '../common/Alert';
 import LoadingSpinner from '../common/LoadingSpinner';
 import ThemeToggle from '../components/common/ThemeToggle';
 import { parseReplyHistory, appendReplyHistory } from '../utils/helpdeskHistory';
+import {
+  mapJuiceRow,
+  mapSubscriptionRow,
+  mapOrderRow,
+  mapTicketRow,
+  mapFeedbackRow,
+} from '../utils/supabaseMappers';
 
 /**
  * UNIT II, IV & V: ADMIN CONTROL CENTER
@@ -91,17 +98,7 @@ export const Admin = () => {
         try {
           const { data } = await supabase.from('juices').select('*');
           if (data && data.length > 0) {
-            return data.map((j) => ({
-              _id: j.id,
-              name: j.name,
-              tagline: j.tagline,
-              category: j.category,
-              description: j.description,
-              basePrice: Number(j.base_price),
-              image: j.image,
-              ingredients: Array.isArray(j.ingredients) ? j.ingredients : [],
-              inStock: j.in_stock,
-            }));
+            return data.map(mapJuiceRow);
           }
         } catch {}
       }
@@ -126,18 +123,7 @@ export const Admin = () => {
             .select('*, profiles(name, email)')
             .order('created_at', { ascending: false });
           if (data) {
-            return data.map((row) => ({
-              _id: row.id,
-              id: row.id,
-              user: row.profiles ? { name: row.profiles.name, email: row.profiles.email } : { name: 'Customer' },
-              planName: row.plan_name,
-              items: row.items || [],
-              frequency: row.frequency,
-              deliverySlot: row.delivery_slot,
-              startDate: row.start_date,
-              monthlyTotal: Number(row.monthly_total),
-              status: row.status,
-            }));
+            return data.map(mapSubscriptionRow);
           }
         } catch {}
       }
@@ -162,21 +148,7 @@ export const Admin = () => {
             .select('*, profiles(name, email)')
             .order('created_at', { ascending: false });
           if (data) {
-            return data.map((row) => ({
-              _id: row.id,
-              id: row.id,
-              orderId: 'DEL-' + (row.id.length > 4 ? row.id.slice(-4).toUpperCase() : row.id.toUpperCase()),
-              user: row.profiles ? { name: row.profiles.name, email: row.profiles.email } : { name: 'Customer' },
-              subscription: row.subscription_id,
-              items: row.items || [],
-              deliveryDate: row.delivery_date,
-              deliverySlot: row.delivery_slot,
-              status: row.status,
-              totalAmount: Number(row.total_amount),
-              isPaid: Boolean(row.is_paid),
-              deliveryAddress: row.delivery_address || {},
-              createdAt: row.created_at,
-            }));
+            return data.map((row) => mapOrderRow(row, 'DEL-'));
           }
         } catch {}
       }
@@ -229,19 +201,7 @@ export const Admin = () => {
             .select('*, profiles(name, email)')
             .order('created_at', { ascending: false });
           if (!error && data) {
-            return data.map((row) => ({
-              _id: row.id,
-              id: row.id,
-              user: row.profiles ? { name: row.profiles.name, email: row.profiles.email } : { name: 'Customer' },
-              userId: row.user_id,
-              subject: row.subject,
-              category: row.category,
-              message: row.message,
-              status: row.status,
-              adminReply: row.admin_reply || '',
-              repliedAt: row.replied_at,
-              createdAt: row.created_at,
-            }));
+            return data.map(mapTicketRow);
           }
         } catch {}
       }
@@ -270,17 +230,7 @@ export const Admin = () => {
             .select('*, profiles(name, email)')
             .order('created_at', { ascending: false });
           if (!error && data) {
-            return data.map((row) => ({
-              _id: row.id,
-              id: row.id,
-              user: row.profiles ? { name: row.profiles.name, email: row.profiles.email } : { name: 'Customer' },
-              userId: row.user_id,
-              rating: Number(row.rating),
-              category: row.category,
-              comment: row.comment,
-              adminNote: row.admin_note || '',
-              createdAt: row.created_at,
-            }));
+            return data.map(mapFeedbackRow);
           }
         } catch {}
       }

@@ -4,20 +4,15 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Sparkles,
   ShoppingBag,
-  CalendarCheck,
   Truck,
   Wallet,
   Clock,
-  ArrowRight,
   Plus,
-  CheckCircle,
-  AlertCircle,
-  Shield,
-  Award,
 } from 'lucide-react';
 import api from '../services/api';
 import { supabase } from '../services/supabaseClient';
 import { useAuth } from '../context/AuthContext';
+import { mapSubscriptionRow, mapOrderRow } from '../utils/supabaseMappers';
 import Sidebar from '../components/layout/Sidebar';
 import Card from '../common/Card';
 import Button from '../common/Button';
@@ -55,21 +50,7 @@ export const Dashboard = () => {
             .order('created_at', { ascending: false });
 
           if (!error && data) {
-            return data.map((row) => ({
-              _id: row.id,
-              id: row.id,
-              user: row.user_id,
-              planName: row.plan_name,
-              items: row.items || [],
-              frequency: row.frequency,
-              deliverySlot: row.delivery_slot,
-              startDate: row.start_date,
-              nextDeliveryDate: row.next_delivery_date,
-              monthlyTotal: Number(row.monthly_total),
-              discountApplied: Number(row.discount_applied || 10),
-              status: row.status,
-              createdAt: row.created_at,
-            }));
+            return data.map(mapSubscriptionRow);
           }
         } catch {}
       }
@@ -102,21 +83,7 @@ export const Dashboard = () => {
             .order('created_at', { ascending: false });
 
           if (!error && data) {
-            return data.map((row) => ({
-              _id: row.id,
-              id: row.id,
-              orderId: 'JT-' + (row.id.length > 6 ? row.id.slice(-6).toUpperCase() : row.id.toUpperCase()),
-              user: row.user_id,
-              subscription: row.subscription_id,
-              items: row.items || [],
-              deliveryDate: row.delivery_date,
-              deliverySlot: row.delivery_slot,
-              status: row.status,
-              totalAmount: Number(row.total_amount),
-              isPaid: Boolean(row.is_paid),
-              deliveryAddress: row.delivery_address || {},
-              createdAt: row.created_at,
-            }));
+            return data.map((row) => mapOrderRow(row));
           }
         } catch {}
       }

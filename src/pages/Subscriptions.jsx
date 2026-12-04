@@ -6,16 +6,12 @@ import {
   Pause,
   Play,
   XCircle,
-  Calendar,
-  Clock,
   Plus,
-  Sparkles,
-  AlertCircle,
-  CheckCircle2,
 } from 'lucide-react';
 import api from '../services/api';
 import { supabase } from '../services/supabaseClient';
 import { useAuth } from '../context/AuthContext';
+import { mapSubscriptionRow } from '../utils/supabaseMappers';
 import Sidebar from '../components/layout/Sidebar';
 import Button from '../common/Button';
 import Badge from '../common/Badge';
@@ -59,21 +55,7 @@ export const Subscriptions = () => {
             .order('created_at', { ascending: false });
 
           if (!error && data) {
-            return data.map((row) => ({
-              _id: row.id,
-              id: row.id,
-              user: row.user_id,
-              planName: row.plan_name,
-              items: row.items || [],
-              frequency: row.frequency,
-              deliverySlot: row.delivery_slot,
-              startDate: row.start_date,
-              nextDeliveryDate: row.next_delivery_date,
-              monthlyTotal: Number(row.monthly_total),
-              discountApplied: Number(row.discount_applied || 10),
-              status: row.status,
-              createdAt: row.created_at,
-            }));
+            return data.map(mapSubscriptionRow);
           }
         } catch (sbErr) {
           console.warn('Direct Supabase get subscriptions error:', sbErr.message);

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { User, Mail, Phone, Lock, Sparkles, ArrowRight, Shield } from 'lucide-react';
+import { User, Mail, Phone, Lock, Sparkles, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import Button from '../common/Button';
 import Input from '../common/Input';

@@ -5,15 +5,12 @@ import {
   Plus,
   ArrowUpRight,
   ArrowDownLeft,
-  Sparkles,
-  ShieldCheck,
-  CheckCircle2,
-  Clock,
   Coins,
 } from 'lucide-react';
 import api from '../services/api';
 import { supabase } from '../services/supabaseClient';
 import { useAuth } from '../context/AuthContext';
+import { mapTransactionRow } from '../utils/supabaseMappers';
 import Sidebar from '../components/layout/Sidebar';
 import Card from '../common/Card';
 import Button from '../common/Button';
@@ -63,18 +60,7 @@ export const Wallet = () => {
             .eq('user_id', userId)
             .order('created_at', { ascending: false });
 
-          const mappedTxns = (txns || []).map((row) => ({
-            _id: row.id,
-            id: row.id,
-            transactionId: 'TXN-' + (row.id.length > 6 ? row.id.slice(-6).toUpperCase() : row.id.toUpperCase()),
-            user: row.user_id,
-            type: row.type,
-            amount: Number(row.amount),
-            description: row.description,
-            status: row.status,
-            balanceAfter: Number(row.balance_after),
-            createdAt: row.created_at,
-          }));
+          const mappedTxns = (txns || []).map(mapTransactionRow);
 
           const balance = profile ? Number(profile.wallet_balance) : (user.walletBalance ?? 500);
           const totalCredits = mappedTxns.filter((t) => t.type === 'credit').reduce((sum, t) => sum + t.amount, 0);

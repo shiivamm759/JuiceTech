@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Clock, Truck, CheckCircle2, AlertCircle, ShoppingBag, MapPin } from 'lucide-react';
+import { Clock, MapPin } from 'lucide-react';
 import api from '../services/api';
 import { supabase } from '../services/supabaseClient';
 import { useAuth } from '../context/AuthContext';
+import { mapOrderRow } from '../utils/supabaseMappers';
 import Sidebar from '../components/layout/Sidebar';
 import Badge from '../common/Badge';
 import LoadingSpinner from '../common/LoadingSpinner';
@@ -40,21 +41,7 @@ export const Orders = () => {
             .order('created_at', { ascending: false });
 
           if (!error && data) {
-            return data.map((row) => ({
-              _id: row.id,
-              id: row.id,
-              orderId: 'JT-' + (row.id.length > 6 ? row.id.slice(-6).toUpperCase() : row.id.toUpperCase()),
-              user: row.user_id,
-              subscription: row.subscription_id,
-              items: row.items || [],
-              deliveryDate: row.delivery_date,
-              deliverySlot: row.delivery_slot,
-              status: row.status,
-              totalAmount: Number(row.total_amount),
-              isPaid: Boolean(row.is_paid),
-              deliveryAddress: row.delivery_address || {},
-              createdAt: row.created_at,
-            }));
+            return data.map((row) => mapOrderRow(row));
           }
         } catch (sbErr) {
           console.warn('Direct Supabase get orders error:', sbErr.message);

@@ -9,8 +9,6 @@ import {
   Leaf,
   Calendar,
   Star,
-  CheckCircle2,
-  Heart,
   Droplet,
   Award,
 } from 'lucide-react';

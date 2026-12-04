@@ -106,6 +106,34 @@ CREATE TABLE transactions (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- ------------------------------------------------------------------------------
+-- 6. HELPDESK TICKETS TABLE (Customer Support Requests & Admin Reply History)
+-- ------------------------------------------------------------------------------
+CREATE TABLE helpdesk_tickets (
+  id TEXT PRIMARY KEY,
+  user_id TEXT REFERENCES profiles(id) ON DELETE CASCADE,
+  subject TEXT NOT NULL,
+  category TEXT DEFAULT 'Delivery Issue',
+  message TEXT NOT NULL,
+  status TEXT DEFAULT 'Open' CHECK (status IN ('Open', 'Replied', 'Resolved')),
+  admin_reply TEXT DEFAULT '',
+  replied_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ------------------------------------------------------------------------------
+-- 7. FEEDBACK TABLE (Customer Star Ratings & Reviews)
+-- ------------------------------------------------------------------------------
+CREATE TABLE feedback (
+  id TEXT PRIMARY KEY,
+  user_id TEXT REFERENCES profiles(id) ON DELETE CASCADE,
+  rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+  category TEXT DEFAULT 'Overall Experience',
+  comment TEXT NOT NULL,
+  admin_note TEXT DEFAULT '',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- ==============================================================================
 -- ROW LEVEL SECURITY (RLS) POLICIES
 -- Configured for open academic demonstration / university viva inspection.
@@ -115,6 +143,8 @@ ALTER TABLE juices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE subscriptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE transactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE helpdesk_tickets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE feedback ENABLE ROW LEVEL SECURITY;
 
 -- Permissive development access policies
 CREATE POLICY "Allow public read access to juices" ON juices FOR SELECT USING (true);
@@ -124,6 +154,8 @@ CREATE POLICY "Allow full access to profiles" ON profiles FOR ALL USING (true);
 CREATE POLICY "Allow full access to subscriptions" ON subscriptions FOR ALL USING (true);
 CREATE POLICY "Allow full access to orders" ON orders FOR ALL USING (true);
 CREATE POLICY "Allow full access to transactions" ON transactions FOR ALL USING (true);
+CREATE POLICY "Allow full access to helpdesk_tickets" ON helpdesk_tickets FOR ALL USING (true);
+CREATE POLICY "Allow full access to feedback" ON feedback FOR ALL USING (true);
 
 -- Grant schema and table privileges to Supabase API roles (anon, authenticated, service_role)
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
