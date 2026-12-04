@@ -20,6 +20,8 @@ import {
   MessageSquare,
   Star,
   Send,
+  CheckCircle2,
+  X,
 } from 'lucide-react';
 import api from '../services/api';
 import { supabase } from '../services/supabaseClient';
@@ -59,6 +61,7 @@ export const Admin = () => {
   const [orderSearch, setOrderSearch] = useState('');
   const [orderStatusFilter, setOrderStatusFilter] = useState('All');
   const [pendingStatuses, setPendingStatuses] = useState({});
+  const [orderPopup, setOrderPopup] = useState(null);
   const [helpdeskSubTab, setHelpdeskSubTab] = useState('tickets'); // 'tickets' | 'feedback'
   const [ticketReplies, setTicketReplies] = useState({});
   const [ticketStatusDrafts, setTicketStatusDrafts] = useState({});
@@ -445,8 +448,15 @@ export const Admin = () => {
         delete copy[variables.id];
         return copy;
       });
+      setOrderPopup({
+        orderLabel: variables.orderLabel || variables.id,
+        status: variables.status,
+      });
       setFeedback({ type: 'success', message: `Order updated to "${variables.status}"!` });
-      setTimeout(() => setFeedback({ type: '', message: '' }), 3000);
+      setTimeout(() => {
+        setOrderPopup(null);
+        setFeedback({ type: '', message: '' });
+      }, 3500);
     },
   });
 
@@ -649,7 +659,11 @@ export const Admin = () => {
                         <button
                           type="button"
                           onClick={() =>
-                            updateOrderMutation.mutate({ id: ordKey, status: selectedStatus })
+                            updateOrderMutation.mutate({
+                              id: ordKey,
+                              status: selectedStatus,
+                              orderLabel: ord.orderId || ordKey,
+                            })
                           }
                           disabled={updateOrderMutation.isPending}
                           className="px-3 py-1 rounded-lg bg-[#1d6b38] hover:bg-[#17552c] text-white text-xs font-bold transition-colors shadow-xs"
@@ -1475,6 +1489,28 @@ export const Admin = () => {
           </form>
         </Modal>
       </div>
+
+      {/* Floating Delivery Update Popup */}
+      {orderPopup && (
+        <div className="fixed bottom-6 right-6 z-50 bg-[#13381f] text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-emerald-700 flex items-center gap-3">
+          <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0" />
+          <div className="text-xs">
+            <p className="font-bold">Delivery Status Updated</p>
+            <p className="text-emerald-100">
+              Order <span className="font-mono font-bold">#{orderPopup.orderLabel}</span> is now{' '}
+              <span className="font-bold text-amber-300">{orderPopup.status}</span>.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setOrderPopup(null)}
+            className="p-1 text-emerald-200 hover:text-white rounded-lg"
+            aria-label="Close popup"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
     </div>
   );
 };
