@@ -109,6 +109,22 @@ export const AdminLogin = () => {
             </p>
           </div>
 
+          {/* Role Portal Switcher Buttons */}
+          <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-2xl">
+            <Link
+              to="/login"
+              className="py-2 px-3 rounded-xl text-xs font-semibold text-center text-slate-600 hover:text-brand-700 transition-colors"
+            >
+              Customer Login
+            </Link>
+            <Link
+              to="/admin/login"
+              className="py-2 px-3 rounded-xl text-xs font-bold text-center bg-[#13381f] text-amber-300 shadow-xs"
+            >
+              Admin Login
+            </Link>
+          </div>
+
           {serverError && <Alert type="error" message={serverError} />}
 
           {/* Demo Admin Quick-Fill */}

@@ -186,10 +186,20 @@ export const Navbar = () => {
               )}
             </div>
           ) : (
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5">
               <Link to="/login">
-                <Button variant="ghost" size="sm">
-                  Log In
+                <Button variant="ghost" size="sm" icon={User}>
+                  Customer Login
+                </Button>
+              </Link>
+              <Link to="/admin/login">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon={Shield}
+                  className="border-amber-500 text-amber-700 hover:bg-amber-50 focus:ring-amber-500"
+                >
+                  Admin Login
                 </Button>
               </Link>
               <Link to="/register">
@@ -307,8 +317,17 @@ export const Navbar = () => {
             ) : (
               <div className="flex flex-col gap-2 pt-2">
                 <Link to="/login" onClick={() => setMobileMenuOpen(false)}>
-                  <Button variant="outline" className="w-full">
-                    Log In
+                  <Button variant="outline" className="w-full" icon={User}>
+                    Customer Login
+                  </Button>
+                </Link>
+                <Link to="/admin/login" onClick={() => setMobileMenuOpen(false)}>
+                  <Button
+                    variant="outline"
+                    className="w-full border-amber-500 text-amber-700 hover:bg-amber-50"
+                    icon={Shield}
+                  >
+                    Admin Login
                   </Button>
                 </Link>
                 <Link to="/register" onClick={() => setMobileMenuOpen(false)}>
