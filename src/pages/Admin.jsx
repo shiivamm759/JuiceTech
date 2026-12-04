@@ -53,6 +53,7 @@ export const Admin = () => {
   const [helpdeskSubTab, setHelpdeskSubTab] = useState('tickets'); // 'tickets' | 'feedback'
   const [ticketReplies, setTicketReplies] = useState({});
   const [ticketStatusDrafts, setTicketStatusDrafts] = useState({});
+  const [repliedTicketId, setRepliedTicketId] = useState(null);
   const [feedbackNotes, setFeedbackNotes] = useState({});
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingJuice, setEditingJuice] = useState(null);
@@ -322,10 +323,14 @@ export const Admin = () => {
       } catch {}
       return { success: true };
     },
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['helpdesk', 'tickets'] });
+      setRepliedTicketId(variables.id);
       setFeedback({ type: 'success', message: 'Reply sent to customer!' });
-      setTimeout(() => setFeedback({ type: '', message: '' }), 3000);
+      setTimeout(() => {
+        setRepliedTicketId(null);
+        setFeedback({ type: '', message: '' });
+      }, 3000);
     },
   });
 
@@ -1291,9 +1296,14 @@ export const Admin = () => {
                             className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#1d6b38] hover:bg-[#17552c] text-white text-xs font-bold transition-colors shadow-xs"
                           >
                             <Send className="w-3.5 h-3.5" />
-                            Send Reply
+                            {repliedTicketId === tId ? 'Reply Sent ✓' : 'Send Reply'}
                           </button>
                         </div>
+                        {repliedTicketId === tId && (
+                          <p className="text-[11px] font-semibold text-emerald-700">
+                            ✓ Reply saved and status updated to {statusDraft}.
+                          </p>
+                        )}
                       </div>
                     );
                   })}
