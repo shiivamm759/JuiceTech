@@ -21,6 +21,10 @@ import {
   Star,
   Send,
   CheckCircle2,
+  ClipboardList,
+  Recycle,
+  BarChart3,
+  SlidersHorizontal,
 } from 'lucide-react';
 import api from '../services/api';
 import { supabase } from '../services/supabaseClient';
@@ -66,6 +70,13 @@ export const Admin = () => {
   const [ticketStatusDrafts, setTicketStatusDrafts] = useState({});
   const [repliedTicketId, setRepliedTicketId] = useState(null);
   const [feedbackNotes, setFeedbackNotes] = useState({});
+  const [userFilter, setUserFilter] = useState('all'); // 'all' | 'dues'
+  const [walletModalUser, setWalletModalUser] = useState(null);
+  const [walletAdjustType, setWalletAdjustType] = useState('credit');
+  const [walletAdjustAmount, setWalletAdjustAmount] = useState('');
+  const [walletAdjustReason, setWalletAdjustReason] = useState('');
+  const [bottleReturnUserId, setBottleReturnUserId] = useState('');
+  const [bottleReturnCount, setBottleReturnCount] = useState('2');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingJuice, setEditingJuice] = useState(null);
   const [feedback, setFeedback] = useState({ type: '', message: '' });
@@ -241,6 +252,23 @@ export const Admin = () => {
       } catch {
         return [];
       }
+    },
+  });
+
+  // 7. Fetch All Wallet Transactions (for Analytics & Bottle Return tracking)
+  const { data: allTransactions = [] } = useQuery({
+    queryKey: ['transactions', 'all'],
+    queryFn: async () => {
+      if (supabase) {
+        try {
+          const { data, error } = await supabase
+            .from('transactions')
+            .select('*')
+            .order('created_at', { ascending: false });
+          if (!error && data) return data;
+        } catch {}
+      }
+      return [];
     },
   });
 
@@ -454,6 +482,109 @@ export const Admin = () => {
     },
   });
 
+  // Bulk Deliver Slot Mutation (Morning Dispatch)
+  const bulkDeliverSlotMutation = useMutation({
+    mutationFn: async ({ orderIds }) => {
+      if (!orderIds || orderIds.length === 0) return { success: false };
+      if (supabase) {
+        const { error } = await supabase
+          .from('orders')
+          .update({ status: 'Delivered' })
+          .in('id', orderIds);
+        if (error) throw new Error(error.message);
+      }
+      return { success: true, count: orderIds.length };
+    },
+    onSuccess: (data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['orders'] });
+      setFeedback({
+        type: 'success',
+        message: `Marked ${data?.count || variables.orderIds.length} orders in ${variables.slot} as Delivered!`,
+      });
+      setTimeout(() => setFeedback({ type: '', message: '' }), 3500);
+    },
+  });
+
+  // Toggle Juice In-Stock / Out-of-Stock Mutation
+  const toggleJuiceStockMutation = useMutation({
+    mutationFn: async ({ id, nextInStock }) => {
+      try {
+        await api.put(`/juices/${id}`, { inStock: nextInStock });
+      } catch {}
+      if (supabase) {
+        const { error } = await supabase
+          .from('juices')
+          .update({ in_stock: nextInStock })
+          .eq('id', id);
+        if (error) throw new Error(error.message);
+      }
+      return { success: true, nextInStock };
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['juices'] });
+      setFeedback({
+        type: 'success',
+        message: `Juice marked as ${variables.nextInStock ? 'In Stock' : 'Out of Stock'}.`,
+      });
+      setTimeout(() => setFeedback({ type: '', message: '' }), 3000);
+    },
+  });
+
+  // Admin Manual Wallet Adjustment / Bottle Return Credit Mutation
+  const adjustWalletMutation = useMutation({
+    mutationFn: async ({ targetUser, type, amount, reason }) => {
+      const numericAmount = Math.abs(Number(amount));
+      if (!numericAmount || numericAmount <= 0) {
+        throw new Error('Enter a valid amount greater than 0.');
+      }
+      if (!supabase) throw new Error('Supabase client is not configured.');
+
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('wallet_balance')
+        .eq('id', targetUser.id)
+        .single();
+
+      const currentBal = Number(profile?.wallet_balance ?? targetUser.walletBalance ?? 0);
+      const newBal = type === 'credit' ? currentBal + numericAmount : currentBal - numericAmount;
+
+      const { error: updateErr } = await supabase
+        .from('profiles')
+        .update({ wallet_balance: newBal })
+        .eq('id', targetUser.id);
+      if (updateErr) throw new Error(updateErr.message);
+
+      await supabase.from('transactions').insert([
+        {
+          id: 'txn_' + Date.now(),
+          user_id: targetUser.id,
+          type,
+          amount: numericAmount,
+          description: reason || (type === 'credit' ? 'Admin Wallet Credit' : 'Admin Wallet Adjustment'),
+          status: 'Completed',
+          balance_after: newBal,
+        },
+      ]);
+
+      return { newBal, numericAmount, type };
+    },
+    onSuccess: (res, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions', 'all'] });
+      setWalletModalUser(null);
+      setWalletAdjustAmount('');
+      setWalletAdjustReason('');
+      setFeedback({
+        type: 'success',
+        message: `${res.type === 'credit' ? 'Credited' : 'Debited'} ₹${res.numericAmount} for ${variables.targetUser.name} (New Balance: ₹${res.newBal}).`,
+      });
+      setTimeout(() => setFeedback({ type: '', message: '' }), 3500);
+    },
+    onError: (err) => {
+      setFeedback({ type: 'error', message: err.message });
+    },
+  });
+
   const resetForm = () => {
     setFormData({
       name: '',
@@ -508,6 +639,91 @@ export const Admin = () => {
   const cancelledOrdersCount = allOrders.filter((o) => o.status === 'Cancelled').length;
   const totalOrdersCount = allOrders.length || 1;
   const totalSubsCount = allSubscriptions.length || 1;
+
+  // Derived Kitchen Prep & Morning Dispatch Summary (Scheduled / Out for Delivery)
+  const pendingDispatchOrders = useMemo(
+    () =>
+      allOrders.filter(
+        (o) => o.status === 'Scheduled' || o.status === 'Out for Delivery'
+      ),
+    [allOrders]
+  );
+
+  const kitchenPrepItems = useMemo(() => {
+    const map = {};
+    pendingDispatchOrders.forEach((ord) => {
+      (ord.items || []).forEach((item) => {
+        const size = item.bottleSize || '500ml';
+        const key = `${item.juiceName}__${size}`;
+        if (!map[key]) {
+          map[key] = { juiceName: item.juiceName, bottleSize: size, quantity: 0 };
+        }
+        map[key].quantity += Number(item.quantity || 1);
+      });
+    });
+    return Object.values(map).sort((a, b) => b.quantity - a.quantity);
+  }, [pendingDispatchOrders]);
+
+  const dispatchSlots = useMemo(() => {
+    const slots = {};
+    pendingDispatchOrders.forEach((ord) => {
+      const slot = ord.deliverySlot || '6:00 AM - 8:00 AM';
+      if (!slots[slot]) slots[slot] = [];
+      slots[slot].push(ord);
+    });
+    return Object.entries(slots);
+  }, [pendingDispatchOrders]);
+
+  // Derived Top-Selling Juices & Wallet Cashflow Analytics
+  const topJuices = useMemo(() => {
+    const map = {};
+    allOrders.forEach((ord) => {
+      if (ord.status === 'Cancelled') return;
+      (ord.items || []).forEach((item) => {
+        const name = item.juiceName || 'Custom Blend';
+        if (!map[name]) {
+          map[name] = { name, bottles: 0, revenue: 0 };
+        }
+        const qty = Number(item.quantity || 1);
+        const price = Number(item.price || item.unitPrice || 0);
+        map[name].bottles += qty;
+        map[name].revenue += price > 0 ? price : qty * 120;
+      });
+    });
+    return Object.values(map)
+      .sort((a, b) => b.bottles - a.bottles)
+      .slice(0, 6);
+  }, [allOrders]);
+
+  const walletFlow = useMemo(() => {
+    let totalCredits = 0;
+    let totalDebits = 0;
+    let bottleReturnLogs = 0;
+    let bottleReturnAmount = 0;
+    allTransactions.forEach((t) => {
+      const amt = Number(t.amount || 0);
+      if (t.type === 'credit') {
+        totalCredits += amt;
+        if (String(t.description || '').toLowerCase().includes('bottle return')) {
+          bottleReturnLogs += 1;
+          bottleReturnAmount += amt;
+        }
+      } else if (t.type === 'debit') {
+        totalDebits += amt;
+      }
+    });
+    return { totalCredits, totalDebits, bottleReturnLogs, bottleReturnAmount };
+  }, [allTransactions]);
+
+  const usersWithDues = useMemo(
+    () => allUsers.filter((u) => Number(u.walletBalance || 0) < 0),
+    [allUsers]
+  );
+
+  const displayedUsers = useMemo(
+    () => (userFilter === 'dues' ? usersWithDues : allUsers),
+    [userFilter, usersWithDues, allUsers]
+  );
 
   // Filtered Orders for Search & Status Dropdown
   const filteredOrders = useMemo(() => {
@@ -890,10 +1106,12 @@ export const Admin = () => {
           <div className="flex flex-wrap items-center gap-1.5">
             {[
               { id: 'overview', label: 'Overview', icon: LayoutGrid },
+              { id: 'prep', label: `Kitchen Prep (${pendingDispatchOrders.length})`, icon: ClipboardList },
               { id: 'orders', label: `Orders (${allOrders.length})`, icon: Truck },
               { id: 'subscriptions', label: `Subscriptions (${allSubscriptions.length})`, icon: RefreshCw },
               { id: 'products', label: `Juice Menu (${juices.length})`, icon: CupSoda },
               { id: 'users', label: `Users (${allUsers.length})`, icon: Users },
+              { id: 'analytics', label: 'Analytics', icon: BarChart3 },
               { id: 'helpdesk', label: `Helpdesk (${allTickets.length})`, icon: MessageSquare },
             ].map((tab) => {
               const Icon = tab.icon;
@@ -922,6 +1140,223 @@ export const Admin = () => {
 
         {/* TAB CONTENT: OVERVIEW & ORDERS */}
         {(activeTab === 'overview' || activeTab === 'orders') && renderOrdersTable()}
+
+        {/* TAB CONTENT: KITCHEN PREP & GLASS BOTTLE RETURN */}
+        {activeTab === 'prep' && (
+          <div className="space-y-6">
+            {/* Production Summary & Slot Dispatch */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Kitchen Bottle Production Sheet */}
+              <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <div>
+                    <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                      <ClipboardList className="w-4 h-4 text-emerald-700" />
+                      Today&apos;s Kitchen Prep
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      Aggregated bottles needed for scheduled deliveries
+                    </p>
+                  </div>
+                  <Badge variant="brand">
+                    {kitchenPrepItems.reduce((s, i) => s + i.quantity, 0)} bottles
+                  </Badge>
+                </div>
+
+                {kitchenPrepItems.length === 0 ? (
+                  <p className="text-xs text-slate-400 text-center py-8">
+                    No pending scheduled deliveries right now.
+                  </p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {kitchenPrepItems.map((item, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-center justify-between px-4 py-3 rounded-xl bg-slate-50 border border-slate-100"
+                      >
+                        <div>
+                          <span className="font-bold text-slate-800 text-xs block">
+                            {item.juiceName}
+                          </span>
+                          <span className="text-[11px] text-slate-400">
+                            Bottle Size: {item.bottleSize}
+                          </span>
+                        </div>
+                        <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-xs">
+                          × {item.quantity}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Morning Dispatch Slots */}
+              <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <div>
+                    <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                      <Truck className="w-4 h-4 text-amber-600" />
+                      Morning Dispatch by Time Slot
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      Bulk mark an entire delivery slot as delivered
+                    </p>
+                  </div>
+                </div>
+
+                {dispatchSlots.length === 0 ? (
+                  <p className="text-xs text-slate-400 text-center py-8">
+                    All scheduled deliveries are already completed!
+                  </p>
+                ) : (
+                  <div className="space-y-4">
+                    {dispatchSlots.map(([slot, slotOrders]) => (
+                      <div
+                        key={slot}
+                        className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <span className="text-xs font-extrabold text-slate-900 block">
+                              {slot}
+                            </span>
+                            <span className="text-[11px] text-slate-500">
+                              {slotOrders.length} pending deliveries
+                            </span>
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            isLoading={bulkDeliverSlotMutation.isPending}
+                            onClick={() =>
+                              bulkDeliverSlotMutation.mutate({
+                                slot,
+                                orderIds: slotOrders.map((o) => o._id || o.id),
+                              })
+                            }
+                          >
+                            Mark Slot Delivered
+                          </Button>
+                        </div>
+
+                        <div className="divide-y divide-slate-200/70 bg-white rounded-xl border border-slate-100 px-3">
+                          {slotOrders.map((ord) => {
+                            const cName =
+                              typeof ord.user === 'object' ? ord.user?.name : ord.user || 'Customer';
+                            const addr =
+                              typeof ord.deliveryAddress === 'object'
+                                ? ord.deliveryAddress?.street || 'Campus Hostel'
+                                : ord.deliveryAddress || 'Campus Hostel';
+                            return (
+                              <div
+                                key={ord._id || ord.id}
+                                className="py-2.5 flex items-center justify-between gap-3 text-xs"
+                              >
+                                <div>
+                                  <span className="font-bold text-slate-800">{cName}</span>
+                                  <span className="text-[11px] text-slate-400 block">
+                                    {addr} •{' '}
+                                    {(ord.items || [])
+                                      .map((i) => `${i.juiceName} (${i.quantity}x)`)
+                                      .join(', ')}
+                                  </span>
+                                </div>
+                                <Badge variant="amber">{ord.status}</Badge>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Glass Bottle Return & Eco-Credit Logger */}
+            <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                  <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                    <Recycle className="w-4 h-4 text-emerald-700" />
+                    Glass Bottle Return &amp; Eco-Credit Verification
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Log returned glass bottles from morning pickups and credit ₹10/bottle directly to the customer&apos;s wallet.
+                  </p>
+                </div>
+                <span className="text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  {walletFlow.bottleReturnLogs} returns logged (₹{walletFlow.bottleReturnAmount} credited)
+                </span>
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const targetUser = allUsers.find((u) => u.id === bottleReturnUserId);
+                  if (!targetUser) {
+                    setFeedback({ type: 'error', message: 'Please select a customer first.' });
+                    return;
+                  }
+                  const bottles = Math.max(1, Math.floor(Number(bottleReturnCount) || 1));
+                  adjustWalletMutation.mutate({
+                    targetUser,
+                    type: 'credit',
+                    amount: bottles * 10,
+                    reason: `Glass Bottle Return (${bottles} bottles × ₹10 Eco-Credit)`,
+                  });
+                }}
+                className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end"
+              >
+                <div className="sm:col-span-6">
+                  <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+                    Customer
+                  </label>
+                  <select
+                    value={bottleReturnUserId}
+                    onChange={(e) => setBottleReturnUserId(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800"
+                    required
+                  >
+                    <option value="">Select customer...</option>
+                    {allUsers
+                      .filter((u) => u.role !== 'admin')
+                      .map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.name} ({u.email}) — Balance: ₹{u.walletBalance}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+                <div className="sm:col-span-3">
+                  <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+                    Bottles Returned (₹10/ea)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="50"
+                    value={bottleReturnCount}
+                    onChange={(e) => setBottleReturnCount(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800"
+                    required
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    className="w-full"
+                    isLoading={adjustWalletMutation.isPending}
+                  >
+                    Credit ₹{(Math.max(1, Number(bottleReturnCount) || 1) * 10)} Eco-Refund
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
 
         {/* TAB CONTENT: SUBSCRIPTIONS */}
         {activeTab === 'subscriptions' && (
@@ -1040,9 +1475,29 @@ export const Admin = () => {
                         </td>
                         <td className="py-3 font-bold text-slate-900">₹{juice.basePrice}</td>
                         <td className="py-3">
-                          <Badge variant={juice.inStock ? 'brand' : 'rose'}>
+                          <button
+                            type="button"
+                            disabled={toggleJuiceStockMutation.isPending}
+                            onClick={() =>
+                              toggleJuiceStockMutation.mutate({
+                                id: juice._id,
+                                nextInStock: !juice.inStock,
+                              })
+                            }
+                            title="Click to toggle stock availability"
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer ${
+                              juice.inStock
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                                : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+                            }`}
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                juice.inStock ? 'bg-emerald-600' : 'bg-rose-600'
+                              }`}
+                            />
                             {juice.inStock ? 'In Stock' : 'Out of Stock'}
-                          </Badge>
+                          </button>
                         </td>
                         <td className="py-3 text-right space-x-2">
                           <button
@@ -1072,19 +1527,48 @@ export const Admin = () => {
         {/* TAB CONTENT: REGISTERED USERS */}
         {activeTab === 'users' && (
           <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-base font-extrabold text-slate-900">
-                Registered Accounts & Wallets ({allUsers.length})
-              </h3>
-              <span className="text-xs text-slate-400">
-                {customerCount} customers • {adminCount} admins
-              </span>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">
+                  Registered Accounts &amp; Wallets ({displayedUsers.length})
+                </h3>
+                <span className="text-xs text-slate-400">
+                  {customerCount} customers • {adminCount} admins • {usersWithDues.length} with negative dues
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setUserFilter('all')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                    userFilter === 'all'
+                      ? 'bg-[#1d6b38] text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  All ({allUsers.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUserFilter('dues')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                    userFilter === 'dues'
+                      ? 'bg-rose-600 text-white'
+                      : 'bg-rose-50 text-rose-700 hover:bg-rose-100'
+                  }`}
+                >
+                  Has Dues ({usersWithDues.length})
+                </button>
+              </div>
             </div>
 
             {usersLoading ? (
               <LoadingSpinner message="Fetching registered users..." />
-            ) : allUsers.length === 0 ? (
-              <p className="text-xs text-slate-400 text-center py-8">No users found.</p>
+            ) : displayedUsers.length === 0 ? (
+              <p className="text-xs text-slate-400 text-center py-8">
+                {userFilter === 'dues' ? 'No customers have negative wallet dues.' : 'No users found.'}
+              </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
@@ -1095,10 +1579,11 @@ export const Admin = () => {
                       <th className="pb-3 font-bold">Role</th>
                       <th className="pb-3 font-bold">Phone</th>
                       <th className="pb-3 font-bold text-right">Wallet Balance</th>
+                      <th className="pb-3 font-bold text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-50">
-                    {allUsers.map((u) => (
+                    {displayedUsers.map((u) => (
                       <tr key={u.id} className="hover:bg-slate-50/60">
                         <td className="py-3.5">
                           <div className="flex items-center gap-2.5">
@@ -1115,8 +1600,27 @@ export const Admin = () => {
                           </Badge>
                         </td>
                         <td className="py-3.5 text-slate-500">{u.phone || '—'}</td>
-                        <td className="py-3.5 text-right font-extrabold text-emerald-700">
+                        <td
+                          className={`py-3.5 text-right font-extrabold ${
+                            u.walletBalance < 0 ? 'text-rose-600' : 'text-emerald-700'
+                          }`}
+                        >
                           ₹{u.walletBalance.toLocaleString('en-IN')}
+                        </td>
+                        <td className="py-3.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setWalletModalUser(u);
+                              setWalletAdjustType('credit');
+                              setWalletAdjustAmount(u.walletBalance < 0 ? String(Math.abs(u.walletBalance)) : '');
+                              setWalletAdjustReason(u.walletBalance < 0 ? 'Admin Dues Adjustment' : 'Goodwill Credit');
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 text-[11px] font-bold transition-colors"
+                          >
+                            <SlidersHorizontal className="w-3 h-3" />
+                            Adjust Wallet
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -1124,6 +1628,87 @@ export const Admin = () => {
                 </table>
               </div>
             )}
+          </div>
+        )}
+
+        {/* TAB CONTENT: REVENUE & POPULARITY ANALYTICS */}
+        {activeTab === 'analytics' && (
+          <div className="space-y-6">
+            {/* Cashflow KPI Row */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-xs">
+                <span className="text-xs font-medium text-slate-500 block">Total Wallet Credits</span>
+                <h3 className="text-2xl font-black text-emerald-700 mt-1">
+                  +₹{walletFlow.totalCredits.toLocaleString('en-IN')}
+                </h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Top-ups, bottle returns &amp; admin credits
+                </p>
+              </div>
+              <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-xs">
+                <span className="text-xs font-medium text-slate-500 block">Total Subscription Debits</span>
+                <h3 className="text-2xl font-black text-rose-600 mt-1">
+                  -₹{walletFlow.totalDebits.toLocaleString('en-IN')}
+                </h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Juice orders &amp; plan activations
+                </p>
+              </div>
+              <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-xs">
+                <span className="text-xs font-medium text-slate-500 block">Delivery Completion Rate</span>
+                <h3 className="text-2xl font-black text-slate-900 mt-1">
+                  {Math.round((deliveredOrdersCount / totalOrdersCount) * 100)}%
+                </h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  {deliveredOrdersCount} of {allOrders.length} orders delivered
+                </p>
+              </div>
+            </div>
+
+            {/* Top-Selling Juices */}
+            <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                  <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                    <BarChart3 className="w-4 h-4 text-emerald-700" />
+                    Top-Selling Juices by Volume &amp; Revenue
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Calculated from all non-cancelled customer deliveries
+                  </p>
+                </div>
+              </div>
+
+              {topJuices.length === 0 ? (
+                <p className="text-xs text-slate-400 text-center py-8">No order data available yet.</p>
+              ) : (
+                <div className="space-y-3.5">
+                  {topJuices.map((j, idx) => {
+                    const maxBottles = topJuices[0]?.bottles || 1;
+                    const pct = Math.round((j.bottles / maxBottles) * 100);
+                    return (
+                      <div key={j.name} className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-bold text-slate-800">
+                            {idx + 1}. {j.name}
+                          </span>
+                          <span className="font-semibold text-slate-600">
+                            {j.bottles} bottles •{' '}
+                            <strong className="text-emerald-700">₹{j.revenue.toLocaleString('en-IN')}</strong>
+                          </span>
+                        </div>
+                        <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-gradient-to-r from-emerald-600 to-amber-500 rounded-full"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         )}
 
@@ -1483,6 +2068,95 @@ export const Admin = () => {
           </form>
         </Modal>
       </div>
+
+      {/* Admin Wallet & Dues Adjustment Modal */}
+      <Modal
+        isOpen={Boolean(walletModalUser)}
+        onClose={() => setWalletModalUser(null)}
+        title={`Adjust Wallet — ${walletModalUser?.name || ''}`}
+      >
+        {walletModalUser && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              adjustWalletMutation.mutate({
+                targetUser: walletModalUser,
+                type: walletAdjustType,
+                amount: walletAdjustAmount,
+                reason: walletAdjustReason,
+              });
+            }}
+            className="space-y-4"
+          >
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
+              <span className="text-slate-600 font-medium">Current Wallet Balance</span>
+              <span
+                className={`font-extrabold text-sm ${
+                  walletModalUser.walletBalance < 0 ? 'text-rose-600' : 'text-emerald-700'
+                }`}
+              >
+                ₹{walletModalUser.walletBalance}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setWalletAdjustType('credit')}
+                className={`py-2 rounded-xl text-xs font-bold border ${
+                  walletAdjustType === 'credit'
+                    ? 'bg-emerald-50 border-emerald-500 text-emerald-700'
+                    : 'border-slate-200 text-slate-600'
+                }`}
+              >
+                + Credit Wallet
+              </button>
+              <button
+                type="button"
+                onClick={() => setWalletAdjustType('debit')}
+                className={`py-2 rounded-xl text-xs font-bold border ${
+                  walletAdjustType === 'debit'
+                    ? 'bg-rose-50 border-rose-500 text-rose-700'
+                    : 'border-slate-200 text-slate-600'
+                }`}
+              >
+                - Debit / Penalty
+              </button>
+            </div>
+
+            <Input
+              label="Amount (₹)"
+              type="number"
+              min="1"
+              value={walletAdjustAmount}
+              onChange={(e) => setWalletAdjustAmount(e.target.value)}
+              placeholder="e.g., 250"
+              required
+            />
+
+            <Input
+              label="Reason / Ledger Note"
+              value={walletAdjustReason}
+              onChange={(e) => setWalletAdjustReason(e.target.value)}
+              placeholder="e.g., Bottle return credit / Dues settlement"
+              required
+            />
+
+            <div className="flex justify-end gap-3 pt-2 border-t border-slate-100">
+              <Button variant="ghost" onClick={() => setWalletModalUser(null)}>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                isLoading={adjustWalletMutation.isPending}
+              >
+                Apply Adjustment
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
 
       {/* Centered Delivery Update Popup (Zero Layout Shift) */}
       {orderPopup && (
