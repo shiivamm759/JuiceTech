@@ -76,18 +76,16 @@ export const Navbar = () => {
               </span>
             </NavLink>
           ) : (
-            <>
-              <NavLink to="/planner" className={navLinkClasses}>
-                Juice Planner
-              </NavLink>
-              <NavLink to="/redux-demo" className={navLinkClasses}>
-                <span className="flex items-center gap-1.5 text-citrus-600">
-                  <Award className="w-4 h-4" />
-                  Eco-Rewards &amp; Recycling
-                </span>
-              </NavLink>
-            </>
+            <NavLink to="/planner" className={navLinkClasses}>
+              Juice Planner
+            </NavLink>
           )}
+          <NavLink to="/redux-demo" className={navLinkClasses}>
+            <span className="flex items-center gap-1.5 text-citrus-600">
+              <Award className="w-4 h-4" />
+              Eco-Rewards &amp; Recycling
+            </span>
+          </NavLink>
         </nav>
 
         {/* Action & Profile Buttons */}
@@ -264,23 +262,21 @@ export const Navbar = () => {
             Juice Catalogue
           </NavLink>
           {!(isAuthenticated && isAdmin) && (
-            <>
-              <NavLink
-                to="/planner"
-                onClick={() => setMobileMenuOpen(false)}
-                className="block px-3 py-2 text-sm font-medium text-slate-700 hover:bg-brand-50 rounded-xl"
-              >
-                Juice Planner
-              </NavLink>
-              <NavLink
-                to="/redux-demo"
-                onClick={() => setMobileMenuOpen(false)}
-                className="block px-3 py-2 text-sm font-medium text-citrus-600 hover:bg-citrus-50 rounded-xl"
-              >
-                Eco-Rewards &amp; Recycling
-              </NavLink>
-            </>
+            <NavLink
+              to="/planner"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block px-3 py-2 text-sm font-medium text-slate-700 hover:bg-brand-50 rounded-xl"
+            >
+              Juice Planner
+            </NavLink>
           )}
+          <NavLink
+            to="/redux-demo"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block px-3 py-2 text-sm font-medium text-citrus-600 hover:bg-citrus-50 rounded-xl"
+          >
+            Eco-Rewards &amp; Recycling
+          </NavLink>
 
           <div className="pt-3 border-t border-slate-100 space-y-2">
             {isAuthenticated ? (
