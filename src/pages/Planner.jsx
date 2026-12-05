@@ -22,6 +22,7 @@ import { supabase } from '../services/supabaseClient';
 import { useAuth } from '../context/AuthContext';
 import { usePlanner } from '../context/PlannerContext';
 import { redeemPointsForPurchase, selectPoints } from '../redux/rewardsSlice';
+import { getEcoClaimStatus, markEcoClaimLocally } from '../utils/ecoEligibility';
 import Button from '../common/Button';
 import Alert from '../common/Alert';
 import Modal from '../common/Modal';
@@ -75,7 +76,15 @@ export const Planner = () => {
   const [upiId, setUpiId] = useState('student@upi');
   const [cardNumber, setCardNumber] = useState('4242 •••• •••• 4242');
 
-  const ecoDiscount = useEcoPoints ? Math.min(ecoPoints, planSummary.dailyTotal) : 0;
+  const { data: ecoClaimStatus = { isLocked: false } } = useQuery({
+    queryKey: ['eco-claim-status', user?.id],
+    queryFn: () => getEcoClaimStatus(user?.id),
+    enabled: Boolean(isAuthenticated && user?.id),
+  });
+  const isEcoClaimLocked = Boolean(isAuthenticated && ecoClaimStatus?.isLocked);
+
+  const ecoDiscount =
+    useEcoPoints && !isEcoClaimLocked ? Math.min(ecoPoints, planSummary.dailyTotal) : 0;
   const payableNow = Math.max(0, planSummary.dailyTotal - ecoDiscount);
 
   // Fetch available juices for the quick-add selector tray
@@ -262,6 +271,8 @@ export const Planner = () => {
     onSuccess: (_, variables) => {
       if (variables?.ecoPointsUsed > 0) {
         dispatch(redeemPointsForPurchase(variables.ecoPointsUsed));
+        markEcoClaimLocally(user?.id || user?._id);
+        queryClient.invalidateQueries({ queryKey: ['eco-claim-status', user?.id] });
         setUseEcoPoints(false);
       }
       queryClient.invalidateQueries({ queryKey: ['subscriptions'] });
@@ -750,16 +761,21 @@ export const Planner = () => {
                 <span className="flex items-center gap-2 font-bold text-emerald-900">
                   <input
                     type="checkbox"
-                    checked={useEcoPoints}
-                    disabled={ecoPoints <= 0}
+                    checked={useEcoPoints && !isEcoClaimLocked}
+                    disabled={ecoPoints <= 0 || isEcoClaimLocked}
                     onChange={(e) => setUseEcoPoints(e.target.checked)}
-                    className="rounded text-emerald-600 focus:ring-emerald-500"
+                    className="rounded text-emerald-600 focus:ring-emerald-500 disabled:opacity-50"
                   />
                   <Award className="w-4 h-4 text-emerald-600" />
                   Use Eco-Rewards Points
                 </span>
                 <span className="font-bold text-emerald-700">{ecoPoints} pts (₹{ecoPoints})</span>
               </label>
+              {isEcoClaimLocked && (
+                <p className="text-[11px] font-medium text-amber-800 bg-amber-100/70 px-2.5 py-1.5 rounded-lg">
+                  Locked until your next order &amp; glass bottle return refund.
+                </p>
+              )}
               {useEcoPoints && ecoDiscount > 0 && (
                 <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-800 pt-1 border-t border-emerald-200/70">
                   <span>First Delivery Eco Discount:</span>

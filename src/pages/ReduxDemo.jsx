@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   recycleBottles,
   checkInStreak,
@@ -9,10 +9,11 @@ import {
   redeemPointsForPurchase,
   selectRewards,
 } from '../redux/rewardsSlice';
-import { Award, Recycle, Flame, Tag, Wallet, ArrowRight, Sparkles, CheckCircle2 } from 'lucide-react';
+import { Award, Recycle, Flame, Tag, Wallet, ArrowRight, Sparkles, CheckCircle2, Lock } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 import { supabase } from '../services/supabaseClient';
+import { getEcoClaimStatus, markEcoClaimLocally } from '../utils/ecoEligibility';
 import Alert from '../common/Alert';
 
 export default function ReduxDemo() {
@@ -25,6 +26,13 @@ export default function ReduxDemo() {
   const [customPoints, setCustomPoints] = useState('');
   const [isConverting, setIsConverting] = useState(false);
   const [feedback, setFeedback] = useState(null);
+
+  const { data: ecoClaimStatus = { isLocked: false } } = useQuery({
+    queryKey: ['eco-claim-status', user?.id],
+    queryFn: () => getEcoClaimStatus(user?.id),
+    enabled: Boolean(isAuthenticated && user?.id),
+  });
+  const isClaimLocked = Boolean(isAuthenticated && ecoClaimStatus?.isLocked);
 
   const showFeedback = (variant, message) => {
     setFeedback({ variant, message });
@@ -50,6 +58,13 @@ export default function ReduxDemo() {
   };
 
   const handleConvertToWallet = async (pointsToConvert) => {
+    if (isClaimLocked) {
+      showFeedback(
+        'error',
+        'Eco-Rewards claim is locked until you place your next order and receive a glass bottle return refund.'
+      );
+      return;
+    }
     const pts = Math.floor(Number(pointsToConvert));
     if (!pts || pts <= 0) {
       showFeedback('error', 'Please enter a valid number of points.');
@@ -111,9 +126,11 @@ export default function ReduxDemo() {
       }
 
       dispatch(redeemPointsForPurchase(pts));
+      markEcoClaimLocally(user?.id);
       setCustomPoints('');
       queryClient.invalidateQueries({ queryKey: ['wallet'] });
       queryClient.invalidateQueries({ queryKey: ['wallet-transactions', user?.id] });
+      queryClient.invalidateQueries({ queryKey: ['eco-claim-status', user?.id] });
       showFeedback('success', `Converted ${pts} Eco Points into ₹${pts} Wallet Credit!`);
     } catch (err) {
       showFeedback('error', err?.message || 'Failed to convert Eco Points. Please try again.');
@@ -314,6 +331,18 @@ export default function ReduxDemo() {
                 </div>
               )}
 
+              {isClaimLocked && (
+                <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+                  <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+                  <div>
+                    <strong className="block">Eco-Rewards Claim Locked</strong>
+                    <span className="text-[11px] opacity-90">
+                      You&apos;ve already claimed your Eco-Rewards money. Place a new juice order and receive your glass bottle return refund to unlock the next claim.
+                    </span>
+                  </div>
+                </div>
+              )}
+
               <div>
                 <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">
                   Instant Wallet Top-up from Eco Points
@@ -321,7 +350,7 @@ export default function ReduxDemo() {
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
-                    disabled={isConverting || rewards.points < 50}
+                    disabled={isConverting || isClaimLocked || rewards.points < 50}
                     onClick={() => handleConvertToWallet(50)}
                     className="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 hover:border-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 disabled:opacity-45 disabled:cursor-not-allowed transition-all"
                   >
@@ -329,7 +358,7 @@ export default function ReduxDemo() {
                   </button>
                   <button
                     type="button"
-                    disabled={isConverting || rewards.points < 100}
+                    disabled={isConverting || isClaimLocked || rewards.points < 100}
                     onClick={() => handleConvertToWallet(100)}
                     className="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 hover:border-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 disabled:opacity-45 disabled:cursor-not-allowed transition-all"
                   >
@@ -340,9 +369,9 @@ export default function ReduxDemo() {
                 {rewards.points > 0 && (
                   <button
                     type="button"
-                    disabled={isConverting}
+                    disabled={isConverting || isClaimLocked}
                     onClick={() => handleConvertToWallet(rewards.points)}
-                    className="mt-2.5 w-full px-3 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 disabled:opacity-50 transition-all"
+                    className="mt-2.5 w-full px-3 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                   >
                     Convert All ({rewards.points} pts → +₹{rewards.points} Wallet Credit)
                   </button>
@@ -355,16 +384,17 @@ export default function ReduxDemo() {
                   type="number"
                   min="1"
                   max={rewards.points || 1}
+                  disabled={isClaimLocked}
                   value={customPoints}
                   onChange={(e) => setCustomPoints(e.target.value)}
                   placeholder={`Points (max ${rewards.points})`}
-                  className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-50"
                 />
                 <button
                   type="button"
-                  disabled={isConverting || !customPoints}
+                  disabled={isConverting || isClaimLocked || !customPoints}
                   onClick={() => handleConvertToWallet(customPoints)}
-                  className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold disabled:opacity-50 transition-colors"
+                  className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 >
                   {isConverting ? 'Adding...' : 'Add to Wallet'}
                 </button>
