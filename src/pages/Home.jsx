@@ -11,9 +11,15 @@ import {
   Star,
   Droplet,
   Award,
+  Recycle,
+  BarChart3,
+  ClipboardList,
+  Shield,
+  Users,
 } from 'lucide-react';
 import api from '../services/api';
 import { supabase } from '../services/supabaseClient';
+import { useAuth } from '../context/AuthContext';
 import JuiceCard from '../components/products/JuiceCard';
 import Button from '../common/Button';
 import LoadingSpinner from '../common/LoadingSpinner';
@@ -24,19 +30,56 @@ import { fallbackJuices } from '../data/fallbackJuices';
  * Incorporates TanStack React Query for data fetching, responsive Tailwind layout, and reusable cards.
  */
 export const Home = () => {
+  const { isAuthenticated, isAdmin } = useAuth();
+
   // Fetch juices from backend using React Query with offline fallback
   const { data = fallbackJuices, isLoading } = useQuery({
     queryKey: ['juices', 'featured'],
     queryFn: async () => {
       try {
         const res = await api.get('/juices');
-        return res.data.data;
-      } catch (err) {
+        if (res.data?.data && Array.isArray(res.data.data)) {
+          return res.data.data;
+        }
+      } catch {
         console.warn('Backend server offline or unreachable; using offline catalogue for viva demonstration.');
-        return fallbackJuices;
       }
+      return fallbackJuices;
     },
     initialData: fallbackJuices,
+  });
+
+  // Live Admin Operations Pulse (shown on Home when logged in as Admin)
+  const { data: adminPulse } = useQuery({
+    queryKey: ['home', 'admin-pulse'],
+    enabled: Boolean(isAuthenticated && isAdmin && supabase),
+    queryFn: async () => {
+      const [usersRes, subsRes, ordersRes, ticketsRes] = await Promise.all([
+        supabase.from('profiles').select('id, wallet_balance'),
+        supabase.from('subscriptions').select('id, status, monthly_total'),
+        supabase.from('orders').select('id, status'),
+        supabase.from('helpdesk_tickets').select('id, status'),
+      ]);
+      const users = usersRes.data || [];
+      const subs = subsRes.data || [];
+      const orders = ordersRes.data || [];
+      const tickets = ticketsRes.data || [];
+      const activeSubs = subs.filter((s) => s.status === 'active');
+      const pendingOrders = orders.filter(
+        (o) => o.status === 'Scheduled' || o.status === 'Out for Delivery'
+      );
+      const walletPool = users.reduce((sum, u) => sum + Number(u.wallet_balance || 0), 0);
+      const openTickets = tickets.filter((t) => t.status === 'Open').length;
+      return {
+        totalUsers: users.length,
+        activeSubsCount: activeSubs.length,
+        activePlanValue: activeSubs.reduce((sum, s) => sum + Number(s.monthly_total || 0), 0),
+        pendingOrdersCount: pendingOrders.length,
+        deliveredOrdersCount: orders.filter((o) => o.status === 'Delivered').length,
+        walletPool,
+        openTickets,
+      };
+    },
   });
 
   const featuredJuices = data?.filter((j) => j.isFeatured) || data?.slice(0, 4) || [];
@@ -115,67 +158,240 @@ export const Home = () => {
   ];
 
   const allReviews = [...liveFeedback, ...defaultReviews];
+  const heroSpotlight = featuredJuices[0] || fallbackJuices[0];
 
   return (
-    <div className="space-y-24 pb-20">
+    <div className="space-y-16 pb-20">
       {/* 1. HERO SECTION */}
-      <section className="relative overflow-hidden pt-12 md:pt-20">
+      <section className="relative overflow-hidden pt-8 md:pt-12">
         {/* Subtle decorative background glow */}
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-gradient-to-tr from-brand-200/30 via-citrus-100/30 to-amber-100/20 rounded-full blur-3xl pointer-events-none -z-10" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[650px] h-[650px] bg-gradient-to-tr from-brand-200/35 via-citrus-100/35 to-amber-100/25 rounded-full blur-3xl pointer-events-none -z-10" />
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-8">
-          {/* Eyebrow badge */}
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-brand-50 border border-brand-200/80 text-brand-800 text-xs font-semibold shadow-xs">
-            <Sparkles className="w-4 h-4 text-brand-600" />
-            <span>100% Raw, Pure Cold-Pressed • Never Pasteurized</span>
-          </div>
-
-          {/* Headline */}
-          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold text-slate-900 tracking-tight max-w-4xl mx-auto leading-[1.15]">
-            Freshness Delivered, <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-600 via-emerald-600 to-citrus-500">
-              Your Way.
-            </span>
-          </h1>
-
-          {/* Subheading */}
-          <p className="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto leading-relaxed">
-            Elevate your daily nutrition with custom fruit & vegetable juice subscriptions. Handcrafted every dawn from organic farms, poured into glass bottles, and delivered right to your door.
-          </p>
-
-          {/* Action CTAs */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
-            <Link to="/planner">
-              <Button size="lg" variant="primary" icon={ArrowRight}>
-                Start Your Subscription
-              </Button>
-            </Link>
-            <Link to="/juices">
-              <Button size="lg" variant="outline">
-                Explore All Juices
-              </Button>
-            </Link>
-          </div>
-
-          {/* Key Value Badges */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-12 max-w-4xl mx-auto text-left">
-            {[
-              { icon: Droplet, title: 'Zero Added Water', desc: '100% pure fruit extraction' },
-              { icon: ShieldCheck, title: 'Zero Preservatives', desc: 'No chemicals or refined sugars' },
-              { icon: Truck, title: 'Daily 6 AM Delivery', desc: 'Chilled doorstep drop' },
-              { icon: Award, title: 'Glass Bottle Eco-Plan', desc: 'Return & earn loyalty credits' },
-            ].map((feature, i) => (
-              <div
-                key={i}
-                className="bg-white/80 backdrop-blur-md p-4 rounded-2xl border border-slate-100 shadow-xs flex items-start gap-3"
-              >
-                <feature.icon className="w-5 h-5 text-brand-600 mt-0.5 flex-shrink-0" />
-                <div>
-                  <h4 className="text-xs font-bold text-slate-800">{feature.title}</h4>
-                  <p className="text-[11px] text-slate-500 mt-0.5">{feature.desc}</p>
-                </div>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            {/* Left Column: Copy, CTAs & Value Props */}
+            <div className="lg:col-span-7 text-center lg:text-left space-y-6">
+              {/* Eyebrow badge */}
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-brand-50 border border-brand-200/80 text-brand-800 text-xs font-semibold shadow-xs">
+                <Sparkles className="w-4 h-4 text-brand-600" />
+                <span>100% Raw, Pure Cold-Pressed • Never Pasteurized</span>
               </div>
-            ))}
+
+              {/* Headline */}
+              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-slate-900 tracking-tight leading-[1.12]">
+                Freshness Delivered, <br />
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-600 via-emerald-600 to-citrus-500">
+                  Your Way.
+                </span>
+              </h1>
+
+              {/* Subheading */}
+              <p className="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto lg:mx-0 leading-relaxed">
+                Elevate your daily nutrition with custom fruit &amp; vegetable juice subscriptions. Handcrafted every dawn from organic farms, poured into glass bottles, and delivered right to your door.
+              </p>
+
+              {/* Action CTAs */}
+              <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5 pt-1">
+                <Link to={isAuthenticated && isAdmin ? '/admin' : '/planner'}>
+                  <Button size="lg" variant="primary" icon={ArrowRight}>
+                    {isAuthenticated && isAdmin ? 'Open Admin Control Center' : 'Start Your Subscription'}
+                  </Button>
+                </Link>
+                <Link to="/juices">
+                  <Button size="lg" variant="outline">
+                    Explore All Juices
+                  </Button>
+                </Link>
+              </div>
+
+              {/* Key Value Badges */}
+              <div className="grid grid-cols-2 gap-3 pt-4 text-left">
+                {[
+                  { icon: Droplet, title: 'Zero Added Water', desc: '100% pure fruit extraction' },
+                  { icon: ShieldCheck, title: 'Zero Preservatives', desc: 'No chemicals or refined sugars' },
+                  { icon: Truck, title: 'Daily 6 AM Delivery', desc: 'Chilled doorstep drop' },
+                  { icon: Award, title: 'Glass Bottle Eco-Plan', desc: 'Return & earn ₹10/bottle credit' },
+                ].map((feature, i) => (
+                  <div
+                    key={i}
+                    className="bg-white/85 backdrop-blur-md p-3.5 rounded-2xl border border-slate-100 shadow-xs flex items-start gap-3"
+                  >
+                    <feature.icon className="w-5 h-5 text-brand-600 mt-0.5 flex-shrink-0" />
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-800">{feature.title}</h4>
+                      <p className="text-[11px] text-slate-500 mt-0.5">{feature.desc}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Right Column: Live Operations Pulse (Admin) OR Fresh Spotlight + Eco-Rewards Card */}
+            <div className="lg:col-span-5 space-y-4">
+              {isAuthenticated && isAdmin && adminPulse ? (
+                <div className="bg-white rounded-3xl border border-emerald-200/80 p-6 shadow-xl space-y-5">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-700">
+                        <Shield className="w-3.5 h-3.5" />
+                        Live Admin Operations Pulse
+                      </span>
+                      <h3 className="text-lg font-extrabold text-slate-900 mt-0.5">
+                        Today&apos;s Control Summary
+                      </h3>
+                    </div>
+                    <Link
+                      to="/admin"
+                      className="text-xs font-bold text-emerald-700 hover:underline flex items-center gap-1"
+                    >
+                      Manage <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <Link
+                      to="/admin"
+                      className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-100 hover:border-emerald-300 transition-all"
+                    >
+                      <div className="flex items-center justify-between text-emerald-700">
+                        <ClipboardList className="w-4 h-4" />
+                        <span className="text-[10px] font-bold uppercase">Kitchen Prep</span>
+                      </div>
+                      <div className="text-2xl font-black text-slate-900 mt-1">
+                        {adminPulse.pendingOrdersCount}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        Pending ({adminPulse.deliveredOrdersCount} delivered)
+                      </div>
+                    </Link>
+
+                    <Link
+                      to="/admin"
+                      className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-100 hover:border-amber-300 transition-all"
+                    >
+                      <div className="flex items-center justify-between text-amber-700">
+                        <BarChart3 className="w-4 h-4" />
+                        <span className="text-[10px] font-bold uppercase">Active Plans</span>
+                      </div>
+                      <div className="text-2xl font-black text-slate-900 mt-1">
+                        {adminPulse.activeSubsCount}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        ₹{adminPulse.activePlanValue.toLocaleString('en-IN')} / mo
+                      </div>
+                    </Link>
+
+                    <Link
+                      to="/admin"
+                      className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 hover:border-emerald-300 transition-all"
+                    >
+                      <div className="flex items-center justify-between text-slate-600">
+                        <Users className="w-4 h-4" />
+                        <span className="text-[10px] font-bold uppercase">Users &amp; Pool</span>
+                      </div>
+                      <div className="text-2xl font-black text-emerald-700 mt-1">
+                        ₹{adminPulse.walletPool.toLocaleString('en-IN')}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        Across {adminPulse.totalUsers} accounts
+                      </div>
+                    </Link>
+
+                    <Link
+                      to="/admin"
+                      className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 hover:border-amber-300 transition-all"
+                    >
+                      <div className="flex items-center justify-between text-slate-600">
+                        <Recycle className="w-4 h-4 text-emerald-600" />
+                        <span className="text-[10px] font-bold uppercase">Support &amp; Eco</span>
+                      </div>
+                      <div className="text-2xl font-black text-slate-900 mt-1">
+                        {adminPulse.openTickets}
+                      </div>
+                      <div className="text-[11px] text-slate-500">Open helpdesk tickets</div>
+                    </Link>
+                  </div>
+
+                  <Link
+                    to="/admin"
+                    className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#1d6b38] hover:bg-[#15522a] text-white text-xs font-bold transition-colors"
+                  >
+                    Open Kitchen Prep, Analytics &amp; Wallet Controls
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {/* Today's Featured Cold-Pressed Blend Card */}
+                  {heroSpotlight && (
+                    <div className="bg-white rounded-3xl border border-slate-100 p-5 shadow-xl space-y-4">
+                      <div className="flex items-center justify-between">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold">
+                          <Leaf className="w-3.5 h-3.5" />
+                          Today&apos;s Morning Spotlight
+                        </span>
+                        <span className="text-xs font-bold text-amber-600 flex items-center gap-1">
+                          <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                          4.9 (120+ reviews)
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-4">
+                        <img
+                          src={heroSpotlight.image}
+                          alt={heroSpotlight.name}
+                          className="w-24 h-24 rounded-2xl object-cover border border-slate-100 flex-shrink-0"
+                        />
+                        <div className="space-y-1">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-citrus-600">
+                            {heroSpotlight.category}
+                          </span>
+                          <h3 className="text-lg font-extrabold text-slate-900 leading-tight">
+                            {heroSpotlight.name}
+                          </h3>
+                          <p className="text-xs text-slate-500 line-clamp-2">
+                            {heroSpotlight.tagline || heroSpotlight.description}
+                          </p>
+                          <div className="pt-1 flex items-center gap-3">
+                            <span className="text-base font-black text-emerald-700">
+                              ₹{heroSpotlight.basePrice}
+                            </span>
+                            <Link
+                              to="/planner"
+                              className="text-xs font-bold text-brand-700 hover:underline flex items-center gap-1"
+                            >
+                              Add to Plan <ArrowRight className="w-3 h-3" />
+                            </Link>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Eco-Rewards & Recycling Highlight */}
+                  <div className="bg-gradient-to-br from-emerald-700 via-emerald-600 to-orange-500 rounded-3xl p-5 text-white shadow-lg flex items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-100 flex items-center gap-1">
+                        <Recycle className="w-3.5 h-3.5" />
+                        Eco-Rewards &amp; Recycling
+                      </span>
+                      <h4 className="text-base font-extrabold">
+                        Return Glass Bottles, Drink Free
+                      </h4>
+                      <p className="text-xs text-emerald-50/90">
+                        Earn Eco Points on every bottle return and convert them (`1 pt = ₹1`) to buy juices.
+                      </p>
+                    </div>
+                    <Link
+                      to="/redux-demo"
+                      className="flex-shrink-0 px-3.5 py-2 rounded-xl bg-white text-emerald-800 text-xs font-extrabold hover:bg-emerald-50 transition-colors"
+                    >
+                      Claim Points
+                    </Link>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </section>
