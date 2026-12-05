@@ -83,7 +83,7 @@ export const Navbar = () => {
               <NavLink to="/redux-demo" className={navLinkClasses}>
                 <span className="flex items-center gap-1.5 text-citrus-600">
                   <Award className="w-4 h-4" />
-                  Eco-Rewards
+                  Eco-Rewards &amp; Recycling
                 </span>
               </NavLink>
             </>
@@ -277,7 +277,7 @@ export const Navbar = () => {
                 onClick={() => setMobileMenuOpen(false)}
                 className="block px-3 py-2 text-sm font-medium text-citrus-600 hover:bg-citrus-50 rounded-xl"
               >
-                Eco-Rewards (Redux)
+                Eco-Rewards &amp; Recycling
               </NavLink>
             </>
           )}
