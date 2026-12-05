@@ -48,12 +48,29 @@ const rewardsSlice = createSlice({
       }
     },
 
-    // Action 4: Reset rewards (for demo test)
+    // Action 4: Redeem Eco Points for wallet credits or juice purchases (1 pt = ₹1)
+    redeemPointsForPurchase: (state, action) => {
+      const amount = Number(action.payload) || 0;
+      if (amount > 0 && state.points >= amount) {
+        state.points -= amount;
+        if (state.points >= 500) state.tier = 'Eco Legend';
+        else if (state.points >= 250) state.tier = 'Forest Guardian';
+        else state.tier = 'Green Sprout';
+      }
+    },
+
+    // Action 5: Reset rewards (for demo test)
     resetRewards: () => initialState,
   },
 });
 
-export const { recycleBottles, checkInStreak, redeemCoupon, resetRewards } = rewardsSlice.actions;
+export const {
+  recycleBottles,
+  checkInStreak,
+  redeemCoupon,
+  redeemPointsForPurchase,
+  resetRewards,
+} = rewardsSlice.actions;
 
 // Redux Selectors
 export const selectRewards = (state) => state.rewards;

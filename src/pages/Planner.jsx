@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useSelector, useDispatch } from 'react-redux';
 import {
   Plus,
   Minus,
@@ -14,11 +15,13 @@ import {
   Smartphone,
   Wallet as WalletIcon,
   AlertTriangle,
+  Award,
 } from 'lucide-react';
 import api from '../services/api';
 import { supabase } from '../services/supabaseClient';
 import { useAuth } from '../context/AuthContext';
 import { usePlanner } from '../context/PlannerContext';
+import { redeemPointsForPurchase, selectPoints } from '../redux/rewardsSlice';
 import Button from '../common/Button';
 import Alert from '../common/Alert';
 import Modal from '../common/Modal';
@@ -51,6 +54,8 @@ export const Planner = () => {
   } = usePlanner();
 
   const { isAuthenticated, user, updateWalletBalance } = useAuth();
+  const ecoPoints = useSelector(selectPoints);
+  const dispatch = useDispatch();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -60,6 +65,7 @@ export const Planner = () => {
   );
   const [contactPhone, setContactPhone] = useState(user?.phone || '+91 98123 45678');
   const [paymentMethod, setPaymentMethod] = useState('wallet');
+  const [useEcoPoints, setUseEcoPoints] = useState(false);
   const [formError, setFormError] = useState('');
   const [quickAddCategory, setQuickAddCategory] = useState('All');
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
@@ -68,6 +74,9 @@ export const Planner = () => {
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [upiId, setUpiId] = useState('student@upi');
   const [cardNumber, setCardNumber] = useState('4242 •••• •••• 4242');
+
+  const ecoDiscount = useEcoPoints ? Math.min(ecoPoints, planSummary.dailyTotal) : 0;
+  const payableNow = Math.max(0, planSummary.dailyTotal - ecoDiscount);
 
   // Fetch available juices for the quick-add selector tray
   const { data: allJuices = fallbackJuices } = useQuery({
@@ -118,7 +127,8 @@ export const Planner = () => {
         const userId = user.id || user._id;
         const subId = 'sub_' + Date.now();
         const orderId = 'ord_' + Date.now();
-        const orderAmount = payload.items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
+        const rawOrderAmount = payload.items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
+        const orderAmount = Math.max(0, rawOrderAmount - (Number(payload.ecoPointsUsed) || 0));
 
         // Ensure profile exists in Supabase profiles table to satisfy foreign key constraint
         const { data: profile } = await supabase
@@ -249,7 +259,11 @@ export const Planner = () => {
         source: 'local_demo',
       };
     },
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
+      if (variables?.ecoPointsUsed > 0) {
+        dispatch(redeemPointsForPurchase(variables.ecoPointsUsed));
+        setUseEcoPoints(false);
+      }
       queryClient.invalidateQueries({ queryKey: ['subscriptions'] });
       queryClient.invalidateQueries({ queryKey: ['orders'] });
       queryClient.invalidateQueries({ queryKey: ['wallet'] });
@@ -308,10 +322,11 @@ export const Planner = () => {
       deliveryAddress,
       contactPhone,
       paymentMethod,
+      ecoPointsUsed: ecoDiscount,
     };
 
     setPendingPayload(payload);
-    if (paymentMethod === 'wallet' && (user?.walletBalance ?? 0) < planSummary.dailyTotal) {
+    if (paymentMethod === 'wallet' && (user?.walletBalance ?? 0) < payableNow) {
       setIsInsufficientFundsOpen(true);
       return;
     }
@@ -321,7 +336,7 @@ export const Planner = () => {
   const handleConfirmSimulatedPayment = (e) => {
     e.preventDefault();
     if (!pendingPayload) return;
-    if (paymentMethod === 'wallet' && (user?.walletBalance ?? 0) < planSummary.dailyTotal) {
+    if (paymentMethod === 'wallet' && (user?.walletBalance ?? 0) < payableNow) {
       setIsPaymentModalOpen(false);
       setIsInsufficientFundsOpen(true);
       return;
@@ -333,6 +348,7 @@ export const Planner = () => {
       subscriptionMutation.mutate({
         ...pendingPayload,
         paymentMethod,
+        ecoPointsUsed: ecoDiscount,
       });
     }, 1000);
   };
@@ -728,6 +744,30 @@ export const Planner = () => {
               </div>
             </div>
 
+            {/* Eco-Rewards Points Redemption */}
+            <div className="bg-emerald-50/70 p-3.5 rounded-2xl border border-emerald-200 space-y-2">
+              <label className="flex items-center justify-between cursor-pointer text-xs">
+                <span className="flex items-center gap-2 font-bold text-emerald-900">
+                  <input
+                    type="checkbox"
+                    checked={useEcoPoints}
+                    disabled={ecoPoints <= 0}
+                    onChange={(e) => setUseEcoPoints(e.target.checked)}
+                    className="rounded text-emerald-600 focus:ring-emerald-500"
+                  />
+                  <Award className="w-4 h-4 text-emerald-600" />
+                  Use Eco-Rewards Points
+                </span>
+                <span className="font-bold text-emerald-700">{ecoPoints} pts (₹{ecoPoints})</span>
+              </label>
+              {useEcoPoints && ecoDiscount > 0 && (
+                <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-800 pt-1 border-t border-emerald-200/70">
+                  <span>First Delivery Eco Discount:</span>
+                  <span>-₹{ecoDiscount}</span>
+                </div>
+              )}
+            </div>
+
             {/* Payment Source Selection */}
             <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-100 space-y-2.5">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block">
@@ -823,7 +863,12 @@ export const Planner = () => {
             </div>
             <div className="text-right">
               <span className="text-[11px] text-slate-400 block">Pay Now</span>
-              <span className="text-2xl font-black text-brand-700">₹{planSummary.dailyTotal}</span>
+              <span className="text-2xl font-black text-brand-700">₹{payableNow}</span>
+              {ecoDiscount > 0 && (
+                <span className="text-[10px] font-semibold text-emerald-600 block">
+                  Includes -₹{ecoDiscount} Eco Points
+                </span>
+              )}
             </div>
           </div>
 
@@ -905,24 +950,24 @@ export const Planner = () => {
           {paymentMethod === 'wallet' && (
             <div
               className={`p-3.5 rounded-xl border text-xs space-y-1 ${
-                (user?.walletBalance ?? 0) < planSummary.dailyTotal
+                (user?.walletBalance ?? 0) < payableNow
                   ? 'bg-rose-50 border-rose-200'
                   : 'bg-emerald-50/70 border-emerald-200'
               }`}
             >
               <p
                 className={`font-semibold ${
-                  (user?.walletBalance ?? 0) < planSummary.dailyTotal
+                  (user?.walletBalance ?? 0) < payableNow
                     ? 'text-rose-900'
                     : 'text-emerald-900'
                 }`}
               >
                 Current Wallet Balance: ₹{user?.walletBalance ?? 0}
               </p>
-              {(user?.walletBalance ?? 0) < planSummary.dailyTotal && (
+              {(user?.walletBalance ?? 0) < payableNow && (
                 <div className="space-y-2 pt-1">
                   <p className="text-[11px] text-rose-700 font-semibold">
-                    Insufficient Funds (short by ₹{planSummary.dailyTotal - (user?.walletBalance ?? 0)}). You cannot complete this payment via Wallet until you add money.
+                    Insufficient Funds (short by ₹{payableNow - (user?.walletBalance ?? 0)}). You cannot complete this payment via Wallet until you add money.
                   </p>
                   <button
                     type="button"
@@ -950,14 +995,14 @@ export const Planner = () => {
             <Button
               type="submit"
               variant="primary"
-              disabled={paymentMethod === 'wallet' && (user?.walletBalance ?? 0) < planSummary.dailyTotal}
+              disabled={paymentMethod === 'wallet' && (user?.walletBalance ?? 0) < payableNow}
               isLoading={isProcessingPayment || subscriptionMutation.isPending}
             >
               {isProcessingPayment
                 ? 'Processing Payment...'
-                : paymentMethod === 'wallet' && (user?.walletBalance ?? 0) < planSummary.dailyTotal
+                : paymentMethod === 'wallet' && (user?.walletBalance ?? 0) < payableNow
                 ? 'Insufficient Funds'
-                : `Pay ₹${planSummary.dailyTotal} & Activate`}
+                : `Pay ₹${payableNow} & Activate`}
             </Button>
           </div>
         </form>
@@ -979,12 +1024,12 @@ export const Planner = () => {
             </h4>
             <p className="text-xs text-slate-600 leading-relaxed">
               This subscription activation requires{' '}
-              <strong className="text-slate-900">₹{planSummary.dailyTotal}</strong>, but your current
+              <strong className="text-slate-900">₹{payableNow}</strong>, but your current
               JuiceTech Wallet balance is{' '}
               <strong className="text-rose-600">₹{Math.max(0, user?.walletBalance ?? 0)}</strong>.
             </p>
             <p className="text-[11px] font-semibold text-rose-600">
-              You need ₹{Math.max(0, planSummary.dailyTotal - (user?.walletBalance ?? 0))} more to pay via Wallet.
+              You need ₹{Math.max(0, payableNow - (user?.walletBalance ?? 0))} more to pay via Wallet.
             </p>
           </div>
 
